@@ -1,7 +1,7 @@
 // Shared by scripts/build-kit.mjs (run by Node with type stripping): no path aliases, no extensionless imports.
 import { createHash } from "node:crypto";
 
-type KitRow = { name: string; pixels: string; pixels_fill: string | null };
+export type KitRow = { name: string; pixels: string; pixels_fill: string | null };
 
 /** A fingerprint of what the kit holds: the name and both grids of every validated icon. */
 export function kitHash(rows: KitRow[]): string {

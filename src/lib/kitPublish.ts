@@ -1,6 +1,7 @@
 import "server-only";
 import { sql } from "@/lib/db";
-import { kitHash } from "@/lib/kitVersion";
+import { kitHash, type KitRow } from "@/lib/kitVersion";
+import { isPublic } from "@/lib/status";
 
 /**
  * The kit is built from the database when the site deploys (see scripts/build-kit.mjs), and the site only
@@ -16,19 +17,17 @@ export type KitStatus = {
   building: boolean;
 };
 
-export async function kitStatus(): Promise<KitStatus> {
-  const [validated, [counts], [state]] = await Promise.all([
-    sql`SELECT name, pixels, pixels_fill FROM icons WHERE status IN ('new', 'validated')`,
-    sql`SELECT count(*) FILTER (WHERE status = 'ready')::int AS ready FROM icons`,
-    sql`SELECT built_hash, built_at, requested_at FROM kit_state WHERE id`.catch(() => []),
-  ]);
+/** Where the kit stands, from the icons /manage has already read (all of them), so the table isn't read twice. */
+export async function kitStatus(icons: (KitRow & { status: string })[]): Promise<KitStatus> {
+  const [state] = await sql`SELECT built_hash, built_at, requested_at FROM kit_state WHERE id`.catch(() => []);
   const built = state?.built_hash as string | null | undefined;
   const building = !!state?.requested_at && (!state.built_at || state.requested_at > state.built_at);
+  const live = icons.filter((i) => isPublic(i.status));
   return {
-    ready: counts.ready as number,
+    ready: icons.filter((i) => i.status === "ready").length,
     // Unknown until a production build records what it holds. While a build runs, the live kit is the previous one
     // and the icons just published differ from it: that's what the build is for, not a change to publish again.
-    stale: !building && !!built && built !== kitHash(validated as Parameters<typeof kitHash>[0]),
+    stale: !building && !!built && built !== kitHash(live),
     building,
   };
 }

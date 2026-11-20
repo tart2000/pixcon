@@ -10,10 +10,12 @@ type Props = PageProps<"/icons/[name]">;
 /** How many icons sharing a tag are shown under the icon. */
 const RELATED = 20;
 
-// One static page per validated icon, built ahead and refreshed daily: icons are drawn on a
-// local server, which can't refresh the live site's pages itself, but each kit publish
-// redeploys. New icons render on first visit.
-export const revalidate = 86400;
+// One static page per public icon, built ahead and kept until the next deploy: each page reads the whole
+// table (for its neighbours), so crawlers re-rendering them would add up. Icons are drawn on a local server
+// that can't refresh the live site, and each kit publish redeploys, which rebuilds them all. Any other name
+// is a 404 without touching the database.
+export const revalidate = false;
+export const dynamicParams = false;
 
 // The build renders every page in a row: share one read of the icons between them for a minute.
 let memo: { at: number; icons: ReturnType<typeof listGalleryIcons> } | null = null;

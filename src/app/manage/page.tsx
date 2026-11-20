@@ -12,7 +12,7 @@ export default async function ManagePage({ searchParams }: PageProps<"/manage">)
   await connection();
   const { q } = await searchParams;
   const icons = await listIcons();
-  const kit = canEdit ? await kitStatus() : null;
+  const kit = canEdit ? await kitStatus(icons) : null;
 
   return (
     <div className="flex flex-col gap-8">
