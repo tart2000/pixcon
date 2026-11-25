@@ -64,3 +64,19 @@ await sql`
   )
 `;
 console.log("purchases table ready");
+
+// Accounts, created on first Google sign-in (src/auth.ts). Role: user → contributor → admin (src/lib/roles.ts).
+await sql`
+  CREATE TABLE IF NOT EXISTS users (
+    id SERIAL PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE,
+    name TEXT,
+    image TEXT,
+    role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'contributor', 'admin')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )
+`;
+// Who asked for an icon (null for requests made before accounts existed).
+await sql`ALTER TABLE icons ADD COLUMN IF NOT EXISTS requested_by INTEGER REFERENCES users(id) ON DELETE SET NULL`;
+console.log("users table ready");

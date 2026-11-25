@@ -7,7 +7,7 @@ import { CELLS, isValidPixels } from "@/lib/pixels";
 import { isPublic, isStatus, type Status } from "@/lib/status";
 import { cleanAlts } from "@/lib/alts";
 import { toSlug } from "@/lib/slug";
-import { assertCanEdit } from "@/lib/editing";
+import { requireAdmin, requireUser } from "@/lib/viewer";
 import { reservedReason } from "@/lib/reserved";
 import { publishKit } from "@/lib/kitPublish";
 
@@ -99,11 +99,12 @@ export async function recordDownload(id: number): Promise<void> {
   await sql`UPDATE icons SET downloads = downloads + 1 WHERE id = ${id} AND status IN ('new', 'validated')`;
 }
 
-/** Ask for an icon: just a name, to be drawn later. Open to everyone, unlike the other actions. */
+/** Ask for an icon: just a name, to be drawn later. Any signed-in account; the request is kept under its name. */
 export async function requestIcon(name: string): Promise<void> {
+  const user = await requireUser();
   const n = cleanName(name);
   await assertFreeName(n);
-  await sql`INSERT INTO icons (name, pixels, status) VALUES (${n}, ${EMPTY}, 'requested')`;
+  await sql`INSERT INTO icons (name, pixels, status, requested_by) VALUES (${n}, ${EMPTY}, 'requested', ${user.id})`;
   revalidate();
 }
 
@@ -114,7 +115,7 @@ export async function createIcon(
   fill: string | null,
   status: Status,
 ): Promise<number> {
-  assertCanEdit();
+  await requireAdmin();
   const n = clean(name, pixels, fill, status);
   assertNotPublishing(status);
   const request = await findRequest(n);
@@ -140,7 +141,7 @@ export async function updateIcon(
   fill: string | null,
   status: Status,
 ): Promise<void> {
-  assertCanEdit();
+  await requireAdmin();
   const n = clean(name, pixels, fill, status);
   // Renaming onto an empty request replaces it.
   assertNotPublishing(status, await iconState(id));
@@ -166,7 +167,7 @@ export async function duplicateIcon(
   pixels: string,
   fill: string | null,
 ): Promise<string> {
-  assertCanEdit();
+  await requireAdmin();
   const base = `${cleanName(name).replace(/-copy(-\d+)?$/, "")}-copy`;
   const taken = new Set(
     ((await sql`SELECT name FROM icons WHERE name LIKE ${base + "%"}`) as { name: string }[]).map((r) => r.name),
@@ -178,7 +179,7 @@ export async function duplicateIcon(
 }
 
 export async function setIconStatus(id: number, status: Status): Promise<void> {
-  assertCanEdit();
+  await requireAdmin();
   if (!isStatus(status)) throw new Error("Invalid status");
   const before = await iconState(id);
   if (!before) throw new Error("Icon not found");
@@ -189,14 +190,14 @@ export async function setIconStatus(id: number, status: Status): Promise<void> {
 }
 
 export async function deleteIcon(id: number): Promise<void> {
-  assertCanEdit();
+  await requireAdmin();
   await sql`DELETE FROM icons WHERE id = ${id}`;
   revalidate();
 }
 
 /** Put the ready icons online and rebuild the kit with them: the only thing that redeploys the site. */
 export async function publishKitNow(): Promise<void> {
-  assertCanEdit();
+  await requireAdmin();
   await publishKit();
   revalidate();
 }

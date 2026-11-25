@@ -1,15 +1,11 @@
 import { notFound } from "next/navigation";
 import { getIconByName, getIconPosition, listAlts } from "@/lib/db";
 import { Editor } from "@/components/Editor";
+import { currentUser } from "@/lib/viewer";
 
-// Typed by hand: this route only exists on the dev server, so PageProps<"/edit/[name]"> is missing from production builds.
-export default async function IconPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ name: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+export default async function IconPage({ params, searchParams }: PageProps<"/edit/[name]">) {
+  // Admins only: anyone else gets a plain 404.
+  if ((await currentUser())?.role !== "admin") notFound();
   const icon = await getIconByName(decodeURIComponent((await params).name));
   if (!icon) notFound();
 

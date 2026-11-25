@@ -11,7 +11,6 @@ import { ProductPreview, ProductTabLabel, productTabClass } from "@/components/s
 import { CodeBlock } from "@/components/CodeBlock";
 import { KIT_SCRIPT } from "@/lib/kit";
 import { kitSizeKB } from "@/lib/kitSize";
-import { canEdit } from "@/lib/editing";
 import { INKS, PRODUCTS, findColor } from "@/lib/merch/products";
 import { BUNDLE_PRICE, bundleIconCount } from "@/lib/bundle";
 
@@ -74,7 +73,7 @@ export default async function Home() {
   const families = FAMILIES.map((f) => {
     // A renamed or unvalidated icon just drops out of the row; say so while editing locally.
     const missing = f.icons.filter((n) => !byName.has(n));
-    if (canEdit && missing.length) console.warn(`[home] Family “${f.label}” can't find: ${missing.join(", ")}`);
+    if (process.env.NODE_ENV === "development" && missing.length) console.warn(`[home] Family “${f.label}” can't find: ${missing.join(", ")}`);
     return {
       ...f,
       total: icons.filter((i) => i.alts.includes(f.tag)).length,

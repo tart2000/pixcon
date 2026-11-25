@@ -13,7 +13,7 @@ import { Segmented } from "./Segmented";
 import { GridToggle } from "./GridToggle";
 import { matchesQuery } from "@/lib/alts";
 import { CATEGORIES, categoryPath, inCategory } from "@/lib/categories";
-import { canEdit } from "@/lib/editing";
+import { useViewer } from "@/components/AuthProvider";
 import { IconModal } from "./IconModal";
 import { recordDownload } from "@/app/actions";
 import { CheckIcon, CloseIcon, CopyIcon, DownloadIcon } from "./UiIcons";
@@ -31,6 +31,8 @@ type Item = {
 };
 
 export function IconGallery({ icons }: { icons: Item[] }) {
+  // Admin-only bits appear once the session is known (pages stay static).
+  const { isAdmin: canEdit } = useViewer();
   const [variant, setVariant] = useState<Variant>("regular");
   const [grid, setGrid] = useState(false);
   const [size, setSize] = useState(68);

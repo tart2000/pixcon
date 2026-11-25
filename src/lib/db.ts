@@ -20,13 +20,15 @@ export type Icon = {
   downloads: number;
   created_at: string;
   updated_at: string;
+  /** Account that requested it (listIcons only). */
+  requested_by?: number | null;
 };
 
 /** All icons, only those with the given status, or the public ones (new and validated); most recently updated first. */
 export async function listIcons(status?: Status | "public"): Promise<Icon[]> {
   const statuses = status === "public" ? [...PUBLIC_STATUSES] : status ? [status] : null;
   return (await sql`
-    SELECT id, name, pixels, pixels_fill, status, alts, views, downloads, created_at, updated_at FROM icons
+    SELECT id, name, pixels, pixels_fill, status, alts, views, downloads, created_at, updated_at, requested_by FROM icons
     WHERE ${statuses}::text[] IS NULL OR status = ANY(${statuses}::text[])
     ORDER BY updated_at DESC
   `) as Icon[];

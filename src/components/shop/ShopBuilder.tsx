@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransiti
 import { VARIANTS, type Variant } from "@/lib/pixels";
 import type { StyleId } from "@/lib/svg";
 import { matchesQuery } from "@/lib/alts";
-import { canEdit } from "@/lib/editing";
+import { useViewer } from "@/components/AuthProvider";
 import {
   INKS,
   PRODUCTS,
@@ -57,6 +57,8 @@ export function ShopFromUrl({ icons }: { icons: Item[] }) {
 
 /** Product creator: icon, style, variant and ink on one side, the product (colour, size) on the other. */
 export function ShopBuilder({ icons, initial, syncUrl = true }: { icons: Item[]; initial: Initial; syncUrl?: boolean }) {
+  // Admin-only bits appear once the session is known (pages stay static).
+  const { isAdmin: canEdit } = useViewer();
   const [product, setProduct] = useState<Product>(() => findProduct(initial.product) ?? PRODUCTS[0]);
   const [iconName, setIconName] = useState(
     () => icons.find((i) => i.name === initial.icon)?.name ?? icons.find((i) => i.name === "heart")?.name ?? icons[0]?.name,

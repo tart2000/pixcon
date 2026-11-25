@@ -1,17 +1,18 @@
 import { connection } from "next/server";
 import { listIcons } from "@/lib/db";
 import { ManageList } from "@/components/ManageList";
-import { canEdit } from "@/lib/editing";
+import { currentUser } from "@/lib/viewer";
 import { pageMeta } from "@/lib/meta";
 import { kitStatus } from "@/lib/kitPublish";
 import { KitPublishBar } from "@/components/KitPublishBar";
 
-export const metadata = pageMeta(canEdit ? "Manage" : "Requests", "Request a pixel icon and follow its progress.", "/manage");
+export const metadata = pageMeta("Requests", "Request a pixel icon and follow its progress.", "/manage");
 
 export default async function ManagePage({ searchParams }: PageProps<"/manage">) {
   await connection();
-  const { q } = await searchParams;
-  const icons = await listIcons();
+  const { q, mine } = await searchParams;
+  const [icons, user] = await Promise.all([listIcons(), currentUser()]);
+  const canEdit = user?.role === "admin";
   const kit = canEdit ? await kitStatus(icons) : null;
 
   return (
@@ -27,6 +28,7 @@ export default async function ManagePage({ searchParams }: PageProps<"/manage">)
       {kit && <KitPublishBar {...kit} />}
       <ManageList
         initialQuery={typeof q === "string" ? q : ""}
+        initialMine={mine === "1"}
         icons={icons.map((i) => ({
           id: i.id,
           name: i.name,
@@ -38,6 +40,7 @@ export default async function ManagePage({ searchParams }: PageProps<"/manage">)
           downloads: i.downloads,
           createdAt: new Date(i.created_at).toISOString(),
           updatedAt: new Date(i.updated_at).toISOString(),
+          requestedBy: i.requested_by ?? null,
         }))}
       />
     </div>

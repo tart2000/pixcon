@@ -4,10 +4,10 @@ import { Analytics } from "@vercel/analytics/next";
 import { Geist, Geist_Mono, Londrina_Solid } from "next/font/google";
 import "./globals.css";
 import { ThemeSync } from "@/components/ThemeSync";
-import { MobileMenu } from "@/components/MobileMenu";
+import { HeaderActions } from "@/components/HeaderActions";
+import { AuthProvider } from "@/components/AuthProvider";
 import { PixelFade } from "@/components/PixelFade";
 import { THEME_SCRIPT } from "@/lib/palette";
-import { canEdit } from "@/lib/editing";
 import { STYLES } from "@/lib/svg";
 
 const geistSans = Geist({
@@ -54,13 +54,12 @@ export const metadata: Metadata = {
   },
 };
 
-/** Header links: inline from `sm` up (the logo stands for Home), in the burger menu below. */
+/** Header links: inline from `sm` up (the logo stands for Home), in the burger menu below. Admins also get Manage. */
 const NAV = [
   { href: "/", label: "Home" },
   { href: "/icons", label: "Icons" },
   { href: "/how-to", label: "How to" },
   { href: "/shop", label: "Shop" },
-  ...(canEdit ? [{ href: "/manage", label: "Manage" }] : []),
 ];
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -75,6 +74,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className="flex min-h-full flex-col font-sans">
+        <AuthProvider>
         <ThemeSync />
         <header className="sticky top-0 z-10 border-b border-border bg-background/80 backdrop-blur">
           <div className="flex h-14 items-center justify-between px-4 sm:px-6">
@@ -92,17 +92,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                   {l.label}
                 </Link>
               ))}
-              {canEdit ? (
-                <Link href="/new" className="btn-primary ml-2 h-8 px-3 whitespace-nowrap">
-                  New icon
-                </Link>
-              ) : (
-                // On phones it moves into the burger menu.
-                <Link href="/manage" className="btn-primary ml-2 hidden h-8 px-3 whitespace-nowrap sm:inline-flex">
-                  Request an icon
-                </Link>
-              )}
-              <MobileMenu links={NAV} cta={canEdit ? undefined : { href: "/manage", label: "Request an icon" }} />
+              <HeaderActions links={NAV} />
             </nav>
           </div>
         </header>
@@ -125,9 +115,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <Link href="/terms" className="underline underline-offset-4 hover:opacity-80">
                 Terms of sale
               </Link>
+              {" · "}
+              <Link href="/privacy" className="underline underline-offset-4 hover:opacity-80">
+                Privacy
+              </Link>
             </p>
           </div>
         </footer>
+        </AuthProvider>
         <Analytics />
       </body>
     </html>

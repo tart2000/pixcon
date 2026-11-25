@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { VARIANTS, decode, type Variant } from "@/lib/pixels";
 import { GRID_LINES, VIEWBOX, downloadFile, iconSvg, slugify, svgToPng, type StyleId } from "@/lib/svg";
 import { useIconColor } from "@/lib/iconColor";
-import { canEdit } from "@/lib/editing";
+import { useViewer } from "@/components/AuthProvider";
 import { kitTag } from "@/lib/kit";
 import { editUrl, iconUrl } from "@/lib/paths";
 import { recordDownload, recordView } from "@/app/actions";
@@ -55,6 +55,8 @@ export function IconDetails({
   grid: boolean;
   setGrid: (g: boolean) => void;
 }) {
+  // Admin-only bits appear once the session is known (pages stay static).
+  const { isAdmin: canEdit } = useViewer();
   const Title = heading ? "h1" : "div";
   const [copied, setCopied] = useState<"name" | "link" | "code" | null>(null);
   const [format, setFormat] = useState<"html" | "svg" | "png">("html");

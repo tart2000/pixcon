@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
+import { signIn } from "next-auth/react";
 import { requestIcon, setIconStatus } from "@/app/actions";
 import { STATUSES, isPublic, type Status } from "@/lib/status";
 import { IconGlyph } from "./IconGlyph";
 import { matchesQuery } from "@/lib/alts";
 import { toSlug, typingSlug } from "@/lib/slug";
-import { canEdit } from "@/lib/editing";
+import { useViewer } from "@/components/AuthProvider";
 import { reservedReason } from "@/lib/reserved";
-import { Segmented } from "./Segmented";
 import { editUrl, iconUrl } from "@/lib/paths";
 
 type Item = {
@@ -23,6 +23,8 @@ type Item = {
   downloads: number;
   createdAt: string;
   updatedAt: string;
+  /** Account that asked for it, if it was requested while signed in. */
+  requestedBy: number | null;
 };
 
 /** Sort orders for the local editor; the last column shows the value being sorted on. */
@@ -46,8 +48,22 @@ const compare: Record<Sort, (a: Item, b: Item) => number> = {
 
 const isBlank = (pixels: string | null) => !pixels || !pixels.includes("1");
 
-/** `initialQuery` prefills the search-or-request field, e.g. from a search that found nothing on /icons. */
-export function ManageList({ icons, initialQuery = "" }: { icons: Item[]; initialQuery?: string }) {
+/**
+ * `initialQuery` prefills the search-or-request field, e.g. from a search that found nothing on /icons.
+ * `initialMine` starts on the signed-in account's own requests (/manage?mine=1).
+ */
+export function ManageList({
+  icons,
+  initialQuery = "",
+  initialMine = false,
+}: {
+  icons: Item[];
+  initialQuery?: string;
+  initialMine?: boolean;
+}) {
+  // Admin-only bits appear once the session is known (pages stay static).
+  const { user, isAdmin: canEdit, loading } = useViewer();
+  const [mine, setMine] = useState(initialMine);
   const [filter, setFilter] = useState<Status | "all">("all");
   const [sort, setSort] = useState<Sort>("updated");
   // One field to both search and request: typing filters the list, so duplicates show up before asking.
@@ -65,8 +81,10 @@ export function ManageList({ icons, initialQuery = "" }: { icons: Item[]; initia
   const rows = useMemo(() => {
     return icons
       .filter((i) => (filter === "all" || i.status === filter) && matchesQuery(i, request))
+      .filter((i) => !mine || (user && i.requestedBy === user.id))
       .sort(compare[sort]);
-  }, [icons, filter, request, sort]);
+  }, [icons, filter, request, sort, mine, user]);
+  const mineCount = user ? icons.filter((i) => i.requestedBy === user.id).length : 0;
   // Name sorting has nothing to show in the last column: keep the update date there.
   const column = sort === "name" ? "updated" : sort;
   // Views and downloads add up over the rows shown, so filtering gives that group's total.
@@ -113,10 +131,24 @@ export function ManageList({ icons, initialQuery = "" }: { icons: Item[]; initia
               setRequested(null);
             }}
           />
-          <button className="btn-primary" disabled={!slug || !!existing || !!reserved || pending}>
-            Request
-          </button>
+          {user || loading ? (
+            <button className="btn-primary" disabled={!slug || !!existing || !!reserved || pending || loading}>
+              Request
+            </button>
+          ) : (
+            // Requests are kept under an account: sign in first, then come back to the same name.
+            <button
+              type="button"
+              className="btn-primary whitespace-nowrap"
+              onClick={() => signIn("google", { redirectTo: `/manage${slug ? `?q=${encodeURIComponent(slug)}` : ""}` })}
+            >
+              Sign in to request
+            </button>
+          )}
         </div>
+        {!user && !loading && !existing && !reserved && (
+          <p className="text-sm text-muted">Sign in with Google to request an icon and follow it here.</p>
+        )}
         {reserved ? (
           <p className="text-sm text-muted">
             <span className="font-mono text-foreground">{slug}</span> is reserved ({reserved}), pick another name.
@@ -135,6 +167,7 @@ export function ManageList({ icons, initialQuery = "" }: { icons: Item[]; initia
 
       {/* Small screens: both controls collapse into native selects. */}
       <div className="flex flex-wrap gap-2 sm:hidden">
+        {user && <MineToggle on={mine} count={mineCount} onChange={setMine} />}
         <Select
           label="Status"
           value={filter}
@@ -152,6 +185,7 @@ export function ManageList({ icons, initialQuery = "" }: { icons: Item[]; initia
 
       <div className="hidden items-center justify-between gap-3 sm:flex">
         <div className="flex flex-wrap gap-1">
+          {user && <MineToggle on={mine} count={mineCount} onChange={setMine} />}
           {[{ id: "all" as const, label: "All" }, ...STATUSES].map((s) => (
             <button
               key={s.id}
@@ -166,7 +200,12 @@ export function ManageList({ icons, initialQuery = "" }: { icons: Item[]; initia
             </button>
           ))}
         </div>
-        {canEdit && <Segmented label="Sort by" options={SORTS} value={sort} onChange={setSort} />}
+        {/* A compact dropdown: five segments no longer fit beside the filters. */}
+        {canEdit && (
+          <div className="shrink-0">
+            <Select label="Sort by" value={sort} onChange={setSort} options={SORTS.map((s) => ({ ...s, label: `Sort: ${s.label}` }))} />
+          </div>
+        )}
       </div>
 
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
@@ -363,4 +402,20 @@ function timeAgo(iso: string) {
   ] as const)
     if (Math.abs(s) >= secs) return rtf.format(Math.round(s / secs), unit);
   return "just now";
+}
+
+/** "Mine": only the signed-in account's own requests. */
+function MineToggle({ on, count, onChange }: { on: boolean; count: number; onChange: (on: boolean) => void }) {
+  return (
+    <button
+      onClick={() => onChange(!on)}
+      aria-pressed={on}
+      className={`inline-flex h-8 items-center gap-2 rounded-md px-3 text-sm transition-colors ${
+        on ? "bg-foreground text-on-foreground" : "text-muted ring-1 ring-border hover:text-foreground"
+      }`}
+    >
+      My requests
+      <span className={`font-mono text-xs ${on ? "text-on-foreground/75" : "text-muted"}`}>{count}</span>
+    </button>
+  );
 }

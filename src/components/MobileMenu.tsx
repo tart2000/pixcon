@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { signIn, signOut } from "next-auth/react";
 import { IconGlyph } from "./IconGlyph";
 
 // The library's own "lines" and "x" icons, inlined so the menu never depends on the database.
@@ -13,10 +14,13 @@ const CLOSE = "00000000000000000000000010000010000010001000000010100000000010000
 export function MobileMenu({
   links,
   cta,
+  account,
 }: {
   links: { href: string; label: string }[];
   /** Main action, shown as a button at the bottom of the panel. */
   cta?: { href: string; label: string };
+  /** Signed-in account (null when signed out, undefined while the session loads). */
+  account?: { name?: string | null; email?: string | null } | null;
 }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
@@ -67,6 +71,24 @@ export function MobileMenu({
             <Link href={cta.href} onClick={() => setOpen(false)} className="btn-fun btn-fun-primary my-3 w-full">
               {cta.label}
             </Link>
+          )}
+          {account === null && (
+            <button className="btn mb-3 w-full" onClick={() => signIn("google")}>
+              Sign in with Google
+            </button>
+          )}
+          {account && (
+            <div className="mb-3 flex flex-col gap-2 border-t border-border pt-3">
+              <p className="truncate text-sm text-muted">{account.name ?? account.email}</p>
+              <div className="flex gap-2">
+                <Link href="/manage?mine=1" onClick={() => setOpen(false)} className="btn flex-1">
+                  My requests
+                </Link>
+                <button className="btn flex-1" onClick={() => signOut()}>
+                  Sign out
+                </button>
+              </div>
+            </div>
           )}
         </nav>
       )}
