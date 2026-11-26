@@ -5,13 +5,26 @@ import { useRef, useState } from "react";
 import type { Variant } from "@/lib/pixels";
 import { useIconColor } from "@/lib/iconColor";
 import { iconUrl } from "@/lib/paths";
+import { categoryPath } from "@/lib/categories";
 import { DEFAULT_STYLE, STYLES, type StyleId } from "@/lib/svg";
 import { IconDetails, type DetailsItem } from "./IconDetails";
 import { IconGlyph } from "./IconGlyph";
 import { ChevronIcon } from "./UiIcons";
 
 /** An icon's own page: the popup's details, then icons sharing its tags, shown the same way. */
-export function IconPage({ icon, related }: { icon: DetailsItem; related: DetailsItem[] }) {
+export function IconPage({
+  icon,
+  related,
+  categories,
+  tagPages,
+}: {
+  icon: DetailsItem;
+  related: DetailsItem[];
+  /** The gallery categories its tags put it in. */
+  categories: { slug: string; label: string }[];
+  /** Its tags that have a page of their own. */
+  tagPages: string[];
+}) {
   const [style, setStyle] = useState<StyleId>(DEFAULT_STYLE);
   const [variant, setVariant] = useState<Variant>("regular");
   const [grid, setGrid] = useState(false);
@@ -26,12 +39,23 @@ export function IconPage({ icon, related }: { icon: DetailsItem; related: Detail
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-12">
       <div className="flex flex-col gap-4">
-        <Link href="/icons" className="flex w-fit items-center gap-1 text-sm text-muted hover:text-foreground">
-          <ChevronIcon dir="left" />
-          All icons
-        </Link>
+        <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-sm text-muted">
+          <Link href="/icons" className="flex items-center gap-1 hover:text-foreground">
+            <ChevronIcon dir="left" />
+            All icons
+          </Link>
+          {categories[0] && (
+            <>
+              <span aria-hidden>/</span>
+              <Link href={categoryPath(categories[0].slug)} className="hover:text-foreground">
+                {categories[0].label}
+              </Link>
+            </>
+          )}
+        </nav>
         <IconDetails
           icon={icon}
+          tagPages={tagPages}
           heading
           variant={variant}
           setVariant={setVariant}
@@ -41,8 +65,24 @@ export function IconPage({ icon, related }: { icon: DetailsItem; related: Detail
           setGrid={setGrid}
         />
         <p className="text-sm text-muted">
-          A free {icon.name} pixel icon, drawn on an 11×11 grid. Pick one of {STYLES.length} styles, regular or fill,
-          and any colour, then paste the HTML or download it as SVG or PNG.
+          A free {icon.name} pixel icon
+          {icon.alts.length > 0 && <> for {listOf(icon.alts.slice(0, 6))}</>}, drawn on an 11×11 grid. Pick one of{" "}
+          {STYLES.length} styles, regular or fill, and any colour, then paste the HTML or download it as SVG or PNG.
+          {categories.length > 0 && (
+            <>
+              {" "}
+              Find more in{" "}
+              {categories.map((c, n) => (
+                <span key={c.slug}>
+                  {n > 0 && (n === categories.length - 1 ? " and " : ", ")}
+                  <Link href={categoryPath(c.slug)} className="text-foreground underline underline-offset-2">
+                    {c.label}
+                  </Link>
+                </span>
+              ))}
+              .
+            </>
+          )}
         </p>
       </div>
 
@@ -87,3 +127,7 @@ export function IconPage({ icon, related }: { icon: DetailsItem; related: Detail
     </div>
   );
 }
+
+/** "a, b and c" */
+const listOf = (words: string[]) =>
+  words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}` : words[0];

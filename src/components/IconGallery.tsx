@@ -9,9 +9,11 @@ import { DEFAULT_STYLE, downloadFile, iconSvg, slugify, styleFrom, type StyleId 
 import { useIconColor } from "@/lib/iconColor";
 import { ColorPicker } from "./ColorPicker";
 import { IconGlyph } from "./IconGlyph";
+import { KitIcon, KitScript } from "./KitIcon";
 import { Segmented } from "./Segmented";
 import { GridToggle } from "./GridToggle";
 import { matchesQuery } from "@/lib/alts";
+import { iconUrl } from "@/lib/paths";
 import { CATEGORIES, categoryPath, inCategory } from "@/lib/categories";
 import { useViewer } from "@/components/AuthProvider";
 import { IconModal } from "./IconModal";
@@ -112,6 +114,7 @@ export function IconGallery({ icons }: { icons: Item[] }) {
 
   return (
     <div className="flex flex-col gap-6">
+      <KitScript />
       {/* Toolbar: search, then how to show icons (variant, style, colour) + how big.
           A full-width white band that starts right under the header (cancelling main's top padding) and sticks there. */}
       <div className="sticky top-14 z-[5] -mt-8 ml-[calc(50%-50vw)] w-screen border-b border-border bg-background sm:-mt-10">
@@ -262,22 +265,31 @@ export function IconGallery({ icons }: { icons: Item[] }) {
                 key={i.id}
                 className="group relative flex flex-col items-center gap-3 bg-background px-3 pt-8 pb-4 shadow-[1px_1px_0_0_var(--border)]"
               >
-                <button
+                {/* A real link to the icon's page (for crawlers, new tabs and copy-link), opened as a popup here.
+                    A plain <a>, not <Link>: prefetching a thousand pages would be wasteful. */}
+                <a
+                  href={iconUrl(i.name)}
                   className="flex w-full flex-col items-center gap-3"
                   title={missing ? "No fill variant yet" : i.name}
-                  onClick={() => openIcon(i)}
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                    e.preventDefault();
+                    openIcon(i);
+                  }}
                 >
                   {/* Without a fill variant, show the regular one faded as an invitation to draw it. */}
-                  <IconGlyph
+                  <KitIcon
+                    name={i.name}
                     pixels={pixelsOf(i) ?? i.pixels}
                     style={style}
+                    variant={variant}
                     size={size}
                     color={color}
                     grid={grid}
                     className={missing ? "opacity-15" : undefined}
                   />
                   <span className="w-full truncate text-center font-mono text-xs text-muted">{i.name}</span>
-                </button>
+                </a>
                 {i.isNew && (
                   <span className="absolute top-2 left-2 rounded-full bg-foreground px-1.5 py-0.5 font-mono text-[10px] leading-none font-semibold tracking-wide text-on-foreground uppercase">
                     New

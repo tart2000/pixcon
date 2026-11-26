@@ -2,6 +2,7 @@
 
 import { StyleSelect } from "./StyleSelect";
 import Link from "next/link";
+import { tagLabel, tagPath } from "@/lib/tags";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { VARIANTS, decode, type Variant } from "@/lib/pixels";
 import { GRID_LINES, VIEWBOX, downloadFile, iconSvg, slugify, svgToPng, type StyleId } from "@/lib/svg";
@@ -33,6 +34,7 @@ export function IconDetails({
   icon,
   nav,
   onTag,
+  tagPages,
   heading = false,
   variant,
   setVariant,
@@ -46,6 +48,8 @@ export function IconDetails({
   nav?: ReactNode;
   /** Search the library for a tag; without it, tags link to the search. */
   onTag?: (tag: string) => void;
+  /** Tags with their own page (/tags/…), linked there instead of the search. */
+  tagPages?: string[];
   /** The name is the page's heading. */
   heading?: boolean;
   variant: Variant;
@@ -257,6 +261,8 @@ export function IconDetails({
                 ...(findInk(color) && { ink: color!.slice(1) }),
               })}`}
               className="btn-fun h-11 w-full"
+              // One shop page in many settings: not worth a crawl each.
+              rel="nofollow"
             >
               <ShirtIcon />
               Shop · Put it on a T-shirt
@@ -266,17 +272,27 @@ export function IconDetails({
 
         {(icon.alts.length > 0 || canEdit) && (
           <footer className="flex flex-wrap items-center gap-1.5">
-            {icon.alts.map((a) => (
+            {icon.alts.map((a) =>
               onTag ? (
                 <button key={a} onClick={() => onTag(a)} title={`Show icons tagged “${a}”`} className={TAG}>
                   {a}
                 </button>
-              ) : (
-                <Link key={a} href={`/icons?q=${encodeURIComponent(a)}`} title={`Show icons tagged “${a}”`} className={TAG}>
+              ) : tagPages?.includes(a) ? (
+                <Link key={a} href={tagPath(a)} title={`${tagLabel(a)} pixel icons`} className={TAG}>
                   {a}
                 </Link>
-              )
-            ))}
+              ) : (
+                <Link
+                  key={a}
+                  href={`/icons?q=${encodeURIComponent(a)}`}
+                  title={`Show icons tagged “${a}”`}
+                  className={TAG}
+                  rel="nofollow"
+                >
+                  {a}
+                </Link>
+              ),
+            )}
             {canEdit && (
               <div className="ml-auto flex items-center gap-3">
                 {/* Counts when the page was loaded, before this view. */}

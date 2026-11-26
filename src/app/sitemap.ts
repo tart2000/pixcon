@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { CATEGORIES, categoryPath } from "@/lib/categories";
 import { listIcons } from "@/lib/db";
 import { iconUrl } from "@/lib/paths";
+import { tagPages, tagPath } from "@/lib/tags";
 
 const SITE = "https://www.pixicons.io";
 
@@ -19,6 +20,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE}/terms`, changeFrequency: "yearly", priority: 0.2 },
     { url: `${SITE}/privacy`, changeFrequency: "yearly", priority: 0.2 },
     ...CATEGORIES.map((c) => ({ url: SITE + categoryPath(c.slug), changeFrequency: "weekly" as const, priority: 0.7 })),
+    { url: SITE + tagPath(), changeFrequency: "weekly", priority: 0.6 },
+    ...[...tagPages(icons)].map(([tag, list]) => ({
+      url: SITE + tagPath(tag),
+      lastModified: new Date(Math.max(...list.map((i) => new Date(i.updated_at).getTime()))),
+      priority: 0.6,
+    })),
     ...icons.map((i) => ({ url: SITE + iconUrl(i.name), lastModified: new Date(i.updated_at), priority: 0.6 })),
   ];
 }

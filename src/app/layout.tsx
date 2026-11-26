@@ -112,6 +112,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 POC studio
               </a>
               {" · "}
+              <Link href="/tags" className="underline underline-offset-4 hover:opacity-80">
+                Tags
+              </Link>
+              {" · "}
               <Link href="/terms" className="underline underline-offset-4 hover:opacity-80">
                 Terms of sale
               </Link>
