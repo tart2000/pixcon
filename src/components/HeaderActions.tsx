@@ -11,19 +11,26 @@ type NavLink = { href: string; label: string };
 /** Right side of the header: the main action for this account, the account menu, and the burger on phones. */
 export function HeaderActions({ links }: { links: NavLink[] }) {
   const { user, isAdmin, loading } = useViewer();
-  const nav = isAdmin ? [...links, { href: "/manage", label: "Manage" }] : links;
+  const nav = isAdmin
+    ? [...links, { href: "/manage", label: "Manage" }, { href: "/admin", label: "Admin" }]
+    : links;
   const cta = isAdmin ? { href: "/new", label: "New icon" } : { href: "/manage", label: "Request an icon" };
 
   return (
     <>
-      {isAdmin && (
-        <Link
-          href="/manage"
-          className="hidden rounded-md px-3 py-1.5 text-sm text-muted transition-colors hover:text-foreground sm:block"
-        >
-          Manage
-        </Link>
-      )}
+      {isAdmin &&
+        [
+          { href: "/manage", label: "Manage" },
+          { href: "/admin", label: "Admin" },
+        ].map((l) => (
+          <Link
+            key={l.href}
+            href={l.href}
+            className="hidden rounded-md px-3 py-1.5 text-sm text-muted transition-colors hover:text-foreground sm:block"
+          >
+            {l.label}
+          </Link>
+        ))}
       {/* On phones it moves into the burger menu. */}
       <Link href={cta.href} className="btn-primary ml-2 hidden h-8 px-3 whitespace-nowrap sm:inline-flex">
         {cta.label}
