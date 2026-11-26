@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { sql } from "@/lib/db";
 import { CELLS, isValidPixels } from "@/lib/pixels";
-import { isPublic, isStatus, type Status } from "@/lib/status";
+import { canEditIcon, isOwnerStatus, isPublic, isStatus, type Status } from "@/lib/status";
 import { cleanAlts } from "@/lib/alts";
 import { toSlug } from "@/lib/slug";
 import { requireAdmin, requireUser } from "@/lib/viewer";
@@ -66,6 +66,19 @@ function revalidate() {
   revalidatePath("/manage");
   // Icon pages show their neighbours too: refresh them all.
   revalidatePath("/icons/[name]", "page");
+}
+
+/**
+ * Who may change this icon: an admin, or whoever requested it while it's still theirs to draw (requested or wip).
+ * `admin` is false for the requester, whose changes stay off the public pages.
+ */
+async function requireIconEditor(id: number) {
+  const user = await requireUser();
+  const [row] = await sql`SELECT status, requested_by FROM icons WHERE id = ${id}`;
+  if (!row) throw new Error("Icon not found");
+  if (!canEditIcon(user, { requestedBy: row.requested_by, status: row.status }))
+    throw new Error("You can only edit icons you requested, until they’re marked ready");
+  return { admin: user.role === "admin" };
 }
 
 async function iconState(id: number) {
@@ -141,11 +154,12 @@ export async function updateIcon(
   fill: string | null,
   status: Status,
 ): Promise<void> {
-  await requireAdmin();
+  const { admin } = await requireIconEditor(id);
   const n = clean(name, pixels, fill, status);
-  // Renaming onto an empty request replaces it.
+  if (!admin && !isOwnerStatus(status)) throw new Error("An admin marks icons ready once they’re drawn");
+  // Renaming onto an empty request replaces it (admins only: someone else's request isn't theirs to take).
   assertNotPublishing(status, await iconState(id));
-  const request = await findRequest(n, id);
+  const request = admin ? await findRequest(n, id) : undefined;
   if (!request) await assertFreeName(n, id);
   await sql.transaction([
     sql`DELETE FROM icons WHERE id = ${request?.id ?? null}`,
@@ -154,7 +168,9 @@ export async function updateIcon(
       WHERE id = ${id}
     `,
   ]);
-  revalidate();
+  // A requester's icon isn't on any public page yet.
+  if (admin) revalidate();
+  else revalidatePath("/manage");
 }
 
 /**
@@ -190,9 +206,10 @@ export async function setIconStatus(id: number, status: Status): Promise<void> {
 }
 
 export async function deleteIcon(id: number): Promise<void> {
-  await requireAdmin();
+  const { admin } = await requireIconEditor(id);
   await sql`DELETE FROM icons WHERE id = ${id}`;
-  revalidate();
+  if (admin) revalidate();
+  else revalidatePath("/manage");
 }
 
 /** Put the ready icons online and rebuild the kit with them: the only thing that redeploys the site. */

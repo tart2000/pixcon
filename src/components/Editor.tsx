@@ -36,6 +36,8 @@ type Props = {
   initialVariant?: Variant;
   /** Alts already used across icons, offered while typing. */
   knownAlts?: string[];
+  /** False for someone editing their own request: no Mark ready or Duplicate, those are an admin's. */
+  isAdmin?: boolean;
   /** Rank among validated icons (oldest first); absent for icons that aren't validated. */
   position?: { index: number; total: number } | null;
 };
@@ -44,7 +46,7 @@ const EMPTY = encode(emptyGrid());
 /** What gets stored: an empty fill variant is saved as null. */
 const serialize = (gs: Grids) => ({ pixels: encode(gs.regular), fill: gs.fill.some(Boolean) ? encode(gs.fill) : null });
 
-export function Editor({ icon, initialVariant = "regular", knownAlts, position }: Props) {
+export function Editor({ icon, initialVariant = "regular", knownAlts, position, isAdmin = true }: Props) {
   const router = useRouter();
   // Undo history covers both variants together.
   const [hist, setHist] = useState<{ grids: Grids; past: Grids[]; future: Grids[] }>(() => {
@@ -251,7 +253,7 @@ export function Editor({ icon, initialVariant = "regular", knownAlts, position }
     if (!icon || !confirm(`Delete "${icon.name}"? This cannot be undone.`)) return;
     startTransition(async () => {
       await deleteIcon(icon.id);
-      router.push("/");
+      router.push(isAdmin ? "/" : "/manage?mine=1");
     });
   };
 
@@ -409,7 +411,7 @@ export function Editor({ icon, initialVariant = "regular", knownAlts, position }
             </button>
             {icon && (
               <Menu label="More actions" disabled={pending}>
-                {(saved.status === "requested" || saved.status === "wip") && (
+                {isAdmin && (saved.status === "requested" || saved.status === "wip") && (
                   <MenuItem
                     onSelect={() => save("ready")}
                     disabled={!nameOk || current.pixels === EMPTY || !current.fill}
@@ -420,7 +422,7 @@ export function Editor({ icon, initialVariant = "regular", knownAlts, position }
                     </span>
                   </MenuItem>
                 )}
-                <MenuItem onSelect={duplicate}>Duplicate</MenuItem>
+                {isAdmin && <MenuItem onSelect={duplicate}>Duplicate</MenuItem>}
                 <MenuItem onSelect={remove} danger>
                   Delete
                 </MenuItem>

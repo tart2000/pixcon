@@ -18,3 +18,13 @@ export const isStatus = (s: unknown): s is Status => STATUSES.some((x) => x.id =
 /** Statuses shown to everyone: the latest batch (new) and the ones before it (validated). */
 export const PUBLIC_STATUSES = ["new", "validated"] as const satisfies Status[];
 export const isPublic = (s: string) => (PUBLIC_STATUSES as readonly string[]).includes(s);
+
+/** What someone who requested an icon may set it to while drawing it themselves; admins take it from there. */
+export const OWNER_STATUSES = ["requested", "wip"] as const satisfies Status[];
+export const isOwnerStatus = (s: string) => (OWNER_STATUSES as readonly string[]).includes(s);
+
+/** Admins edit everything; anyone else edits the icons they requested, until an admin marks them ready. */
+export const canEditIcon = (
+  viewer: { id: number; role: string } | null | undefined,
+  icon: { requestedBy: number | null | undefined; status: string },
+) => viewer?.role === "admin" || (!!viewer && icon.requestedBy === viewer.id && isOwnerStatus(icon.status));

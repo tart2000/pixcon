@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { signIn } from "next-auth/react";
 import { requestIcon, setIconStatus } from "@/app/actions";
-import { STATUSES, isPublic, type Status } from "@/lib/status";
+import { STATUSES, canEditIcon, isPublic, type Status } from "@/lib/status";
 import { IconGlyph } from "./IconGlyph";
 import { matchesQuery } from "@/lib/alts";
 import { toSlug, typingSlug } from "@/lib/slug";
@@ -85,6 +85,12 @@ export function ManageList({
       .sort(compare[sort]);
   }, [icons, filter, request, sort, mine, user]);
   const mineCount = user ? icons.filter((i) => i.requestedBy === user.id).length : 0;
+  // Admins edit every icon; anyone signed in edits the ones they requested, until they're marked ready.
+  const editable = (i: Item) => canEditIcon(user, i);
+  const actions = canEdit || icons.some(editable);
+  // Whole class names, so Tailwind sees them.
+  const cols = actions ? "grid-cols-[88px_1fr_160px_120px_80px]" : "grid-cols-[88px_1fr_160px_120px]";
+  const smCols = actions ? "sm:grid-cols-[88px_1fr_160px_120px_80px]" : "sm:grid-cols-[88px_1fr_160px_120px]";
   // Name sorting has nothing to show in the last column: keep the update date there.
   const column = sort === "name" ? "updated" : sort;
   // Views and downloads add up over the rows shown, so filtering gives that group's total.
@@ -212,7 +218,7 @@ export function ManageList({
 
       <div className="overflow-hidden rounded-lg border border-border bg-background">
         <div
-          className={`hidden items-center gap-4 bg-foreground px-4 py-2 text-xs text-on-foreground/75 sm:grid ${canEdit ? "grid-cols-[88px_1fr_160px_120px_80px]" : "grid-cols-[88px_1fr_160px_120px]"}`}
+          className={`hidden items-center gap-4 bg-foreground px-4 py-2 text-xs text-on-foreground/75 sm:grid ${cols}`}
         >
           <span>Regular · Fill</span>
           <span>Name</span>
@@ -221,7 +227,7 @@ export function ManageList({
             {SORTS.find((s) => s.id === column)!.label}
             {total !== null && ` · ${total.toLocaleString("en")}`}
           </span>
-          {canEdit && <span />}
+          {actions && <span />}
         </div>
         {rows.length === 0 ? (
           <p className="px-4 py-12 text-center text-sm text-muted">Nothing here.</p>
@@ -230,14 +236,14 @@ export function ManageList({
             {rows.map((i) => (
               <li
                 key={i.id}
-                className={`grid grid-cols-[88px_1fr] items-center gap-x-4 gap-y-2 px-4 py-3 ${canEdit ? "sm:grid-cols-[88px_1fr_160px_120px_80px]" : "sm:grid-cols-[88px_1fr_160px_120px]"}`}
+                className={`grid grid-cols-[88px_1fr] items-center gap-x-4 gap-y-2 px-4 py-3 ${smCols}`}
               >
                 <div className="row-span-2 flex gap-2 sm:row-span-1">
                   <Thumb pixels={i.pixels} />
                   <Thumb pixels={i.fill} />
                 </div>
                 <div className="min-w-0">
-                  {canEdit ? (
+                  {editable(i) ? (
                     <Link href={editUrl(i.name)} className="block truncate font-mono text-sm hover:underline">
                       {i.name}
                     </Link>
@@ -276,7 +282,7 @@ export function ManageList({
                     {timeAgo(column === "created" ? i.createdAt : i.updatedAt)}
                   </span>
                 )}
-                {canEdit && (
+                {editable(i) && (
                   <Link href={editUrl(i.name)} className="btn hidden h-8 sm:inline-flex">
                     {i.status === "requested" ? "Draw" : "Edit"}
                   </Link>
