@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { sql } from "@/lib/db";
 import { CELLS, isValidPixels } from "@/lib/pixels";
-import { canEditIcon, isOwnerStatus, isPublic, isStatus, needsDrawing, type Status } from "@/lib/status";
+import { canDeleteIcon, canEditIcon, isOwnerStatus, isPublic, isStatus, needsDrawing, type Status } from "@/lib/status";
 import { cleanAlts } from "@/lib/alts";
 import { toSlug } from "@/lib/slug";
 import { requireAdmin, requireUser } from "@/lib/viewer";
@@ -70,15 +70,16 @@ function revalidate() {
 }
 
 /**
- * Who may change this icon: an admin, or whoever requested it while it's still theirs (requested, wip or pending).
- * `admin` is false for the requester, whose changes stay off the public pages.
+ * Who may change (or, with `del`, delete) this icon: see canEditIcon and canDeleteIcon.
+ * `admin` is false for everyone else, whose changes stay off the public pages.
  */
-async function requireIconEditor(id: number) {
+async function requireIconEditor(id: number, del = false) {
   const user = await requireUser();
   const [row] = await sql`SELECT status, requested_by FROM icons WHERE id = ${id}`;
   if (!row) throw new Error("Icon not found");
-  if (!canEditIcon(user, { requestedBy: row.requested_by, status: row.status }))
-    throw new Error("You can only edit icons you requested, until they’re marked ready");
+  const icon = { requestedBy: row.requested_by, status: row.status };
+  if (del ? !canDeleteIcon(user, icon) : !canEditIcon(user, icon))
+    throw new Error(del ? "Only an admin can delete this icon" : "You can’t edit this icon");
   return { user, admin: user.role === "admin" };
 }
 
@@ -230,7 +231,7 @@ export async function setIconStatus(id: number, status: Status): Promise<void> {
 }
 
 export async function deleteIcon(id: number): Promise<void> {
-  const { user, admin } = await requireIconEditor(id);
+  const { user, admin } = await requireIconEditor(id, true);
   const [row] = await sql`DELETE FROM icons WHERE id = ${id} RETURNING name, status`;
   if (row) await logIconEvent(user.id, { id, name: row.name as string }, "delete", { status: row.status });
   if (admin) revalidate();

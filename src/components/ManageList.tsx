@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { signIn } from "next-auth/react";
 import { deleteIcon, duplicateIcon, requestIcon, setIconStatus } from "@/app/actions";
-import { STATUSES, canEditIcon, isPublic, type Status } from "@/lib/status";
+import { STATUSES, canDeleteIcon, canEditIcon, isPublic, type Status } from "@/lib/status";
 import { IconGlyph } from "./IconGlyph";
 import { matchesQuery } from "@/lib/alts";
 import { toSlug, typingSlug } from "@/lib/slug";
@@ -90,7 +90,7 @@ export function ManageList({
       .sort(compare[sort]);
   }, [icons, filter, request, sort, mine, user]);
   const mineCount = user ? icons.filter((i) => i.requestedBy === user.id).length : 0;
-  // Admins edit every icon; anyone signed in edits the ones they requested, until they're marked ready.
+  // Admins edit every icon; contributors the ones still being drawn; anyone signed in the ones they requested.
   const editable = (i: Item) => canEditIcon(user, i);
   const actions = canEdit || icons.some(editable);
   // Whole class names, so Tailwind sees them.
@@ -116,7 +116,7 @@ export function ManageList({
     });
   };
 
-  // Same rules as the editor's menu: admins duplicate, whoever may edit the icon may delete it.
+  // Same rules as the editor's menu: admins duplicate; admins and the icon's own creator delete.
   const duplicate = (i: Item) =>
     run(async () => {
       const copy = await duplicateIcon(i.name, i.alts, i.pixels, i.fill);
@@ -312,9 +312,11 @@ export function ManageList({
                     <Menu label={`Actions for ${i.name}`} disabled={pending} small>
                       <MenuLink href={editUrl(i.name)}>{i.status === "requested" ? "Draw" : "Edit"}</MenuLink>
                       {canEdit && <MenuItem onSelect={() => duplicate(i)}>Duplicate</MenuItem>}
-                      <MenuItem onSelect={() => remove(i)} danger>
-                        Delete
-                      </MenuItem>
+                      {canDeleteIcon(user, i) && (
+                        <MenuItem onSelect={() => remove(i)} danger>
+                          Delete
+                        </MenuItem>
+                      )}
                     </Menu>
                   </div>
                 )}

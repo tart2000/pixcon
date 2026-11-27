@@ -38,6 +38,8 @@ type Props = {
   knownAlts?: string[];
   /** False for someone editing their own request: no Mark ready or Duplicate, those are an admin's. */
   isAdmin?: boolean;
+  /** False for a contributor drawing someone else's icon. */
+  canDelete?: boolean;
   /** Rank among validated icons (oldest first); absent for icons that aren't validated. */
   position?: { index: number; total: number } | null;
 };
@@ -46,7 +48,7 @@ const EMPTY = encode(emptyGrid());
 /** What gets stored: an empty fill variant is saved as null. */
 const serialize = (gs: Grids) => ({ pixels: encode(gs.regular), fill: gs.fill.some(Boolean) ? encode(gs.fill) : null });
 
-export function Editor({ icon, initialVariant = "regular", knownAlts, position, isAdmin = true }: Props) {
+export function Editor({ icon, initialVariant = "regular", knownAlts, position, isAdmin = true, canDelete = true }: Props) {
   const router = useRouter();
   // Undo history covers both variants together.
   const [hist, setHist] = useState<{ grids: Grids; past: Grids[]; future: Grids[] }>(() => {
@@ -421,7 +423,7 @@ export function Editor({ icon, initialVariant = "regular", knownAlts, position, 
                 Propose
               </button>
             )}
-            {icon && (
+            {icon && (isAdmin || canDelete) && (
               <Menu label="More actions" disabled={pending}>
                 {isAdmin && (saved.status === "requested" || saved.status === "wip" || saved.status === "pending") && (
                   <MenuItem onSelect={() => save("ready")} disabled={!nameOk || !drawn}>
@@ -432,9 +434,11 @@ export function Editor({ icon, initialVariant = "regular", knownAlts, position, 
                   </MenuItem>
                 )}
                 {isAdmin && <MenuItem onSelect={duplicate}>Duplicate</MenuItem>}
-                <MenuItem onSelect={remove} danger>
-                  Delete
-                </MenuItem>
+                {canDelete && (
+                  <MenuItem onSelect={remove} danger>
+                    Delete
+                  </MenuItem>
+                )}
               </Menu>
             )}
           </div>

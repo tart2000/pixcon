@@ -31,8 +31,21 @@ export const needsDrawing = (s: string) => s === "pending" || s === "ready" || i
 export const OWNER_STATUSES = ["requested", "wip", "pending"] as const satisfies Status[];
 export const isOwnerStatus = (s: string) => (OWNER_STATUSES as readonly string[]).includes(s);
 
-/** Admins edit everything; anyone else edits the icons they requested (or drew), until an admin marks them ready. */
-export const canEditIcon = (
-  viewer: { id: number; role: string } | null | undefined,
-  icon: { requestedBy: number | null | undefined; status: string },
-) => viewer?.role === "admin" || (!!viewer && icon.requestedBy === viewer.id && isOwnerStatus(icon.status));
+type Viewer = { id: number; role: string } | null | undefined;
+type IconRights = { requestedBy: number | null | undefined; status: string };
+
+/** Their own icon, still theirs to draw or touch up (requested, wip or pending). */
+const ownsIcon = (viewer: Viewer, icon: IconRights) =>
+  !!viewer && icon.requestedBy === viewer.id && isOwnerStatus(icon.status);
+
+/**
+ * Admins edit everything. Contributors also draw anyone's icon while it's requested or wip (and propose it);
+ * everyone else edits the icons they requested, until an admin marks them ready.
+ */
+export const canEditIcon = (viewer: Viewer, icon: IconRights) =>
+  viewer?.role === "admin" ||
+  ownsIcon(viewer, icon) ||
+  (viewer?.role === "contributor" && (icon.status === "requested" || icon.status === "wip"));
+
+/** Deleting is narrower than editing: admins, or the icon's own creator while it's theirs. */
+export const canDeleteIcon = (viewer: Viewer, icon: IconRights) => viewer?.role === "admin" || ownsIcon(viewer, icon);
