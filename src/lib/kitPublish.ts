@@ -1,6 +1,7 @@
 import "server-only";
 import { sql } from "@/lib/db";
 import { kitHash, type KitRow } from "@/lib/kitVersion";
+import { logIconEvents } from "@/lib/iconEvents";
 import { isPublic } from "@/lib/status";
 
 /**
@@ -36,13 +37,20 @@ export async function kitStatus(icons: (KitRow & { status: string })[]): Promise
  * Go live: last batch's new icons become validated and the ready ones become new, in one statement, then redeploy so
  * the kit (and npm, and the bundle) follow.
  */
-export async function publishKit(): Promise<void> {
+export async function publishKit(userId: number): Promise<void> {
   const hook = process.env.VERCEL_DEPLOY_HOOK;
   if (!hook) throw new Error("VERCEL_DEPLOY_HOOK is not set");
-  await sql`
+  const changed = await sql`
     UPDATE icons SET status = CASE status WHEN 'new' THEN 'validated' ELSE 'new' END, updated_at = now()
     WHERE status IN ('new', 'ready')
+    RETURNING id, name, status
   `;
+  // The history notes the icons that went live; last batch's turning validated is just bookkeeping.
+  await logIconEvents(
+    userId,
+    changed.filter((r) => r.status === "new") as { id: number; name: string }[],
+    "publish",
+  );
   const res = await fetch(hook, { method: "POST" });
   if (!res.ok) throw new Error(`The deploy hook answered HTTP ${res.status}`);
   await sql`UPDATE kit_state SET requested_at = now() WHERE id`;

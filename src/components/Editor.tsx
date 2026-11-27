@@ -28,7 +28,7 @@ import { toSlug, typingSlug } from "@/lib/slug";
 import { reservedReason } from "@/lib/reserved";
 import { AltsInput } from "./AltsInput";
 import { editUrl } from "@/lib/paths";
-import { STATUSES, isPublic, type Status } from "@/lib/status";
+import { STATUSES, needsDrawing, type Status } from "@/lib/status";
 
 type Grids = Record<Variant, Grid>;
 type Props = {
@@ -92,6 +92,8 @@ export function Editor({ icon, initialVariant = "regular", knownAlts, position, 
     current.fill !== saved.fill ||
     nextStatus !== saved.status;
   const count = grid.filter(Boolean).length;
+  /** Both variants drawn: what proposing or marking ready needs. */
+  const drawn = current.pixels !== EMPTY && !!current.fill && current.fill !== EMPTY;
 
   // Names are unique slugs: check availability while typing so a clash shows before saving.
   const slug = toSlug(name);
@@ -194,15 +196,14 @@ export function Editor({ icon, initialVariant = "regular", knownAlts, position, 
   };
 
   // ---- Persistence ----
-  /** Save the current state; `as` overrides the status (used by Mark ready). */
+  /** Save the current state; `as` overrides the status (used by Mark ready and Propose). */
   const save = (as: Status = nextStatus) => {
     setError(null);
     startTransition(async () => {
       try {
         const { pixels, fill } = current;
         const status = as;
-        if ((status === "ready" || isPublic(status)) && (pixels === EMPTY || !fill))
-          throw new Error("Draw both variants before marking it ready");
+        if (needsDrawing(status) && (pixels === EMPTY || !fill)) throw new Error("Draw both variants first");
         if (icon) {
           await updateIcon(icon.id, name, alts, pixels, fill, status);
           setSaved({ name: toSlug(name), alts: alts.join(","), pixels, fill, status });
@@ -409,13 +410,21 @@ export function Editor({ icon, initialVariant = "regular", knownAlts, position, 
             <button className="btn-primary flex-1" onClick={() => save()} disabled={!nameOk || !dirty || pending}>
               {pending ? "Saving…" : icon ? (dirty ? "Save changes" : "Saved") : "Create icon"}
             </button>
+            {/* Not an admin: instead of marking it ready, hand it over (saving the changes too) for an admin to check. */}
+            {icon && !isAdmin && (saved.status === "requested" || saved.status === "wip") && (
+              <button
+                className="btn"
+                onClick={() => save("pending")}
+                disabled={!nameOk || pending || !drawn}
+                title={drawn ? "Save and send it to an admin, who marks it ready" : "Draw both variants first"}
+              >
+                Propose
+              </button>
+            )}
             {icon && (
               <Menu label="More actions" disabled={pending}>
-                {isAdmin && (saved.status === "requested" || saved.status === "wip") && (
-                  <MenuItem
-                    onSelect={() => save("ready")}
-                    disabled={!nameOk || current.pixels === EMPTY || !current.fill}
-                  >
+                {isAdmin && (saved.status === "requested" || saved.status === "wip" || saved.status === "pending") && (
+                  <MenuItem onSelect={() => save("ready")} disabled={!nameOk || !drawn}>
                     Mark ready
                     <span className="ml-auto text-xs text-muted">
                       {current.pixels === EMPTY ? "needs regular" : !current.fill ? "needs fill" : dirty && "saves changes"}

@@ -4,12 +4,13 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { sql } from "@/lib/db";
 import { CELLS, isValidPixels } from "@/lib/pixels";
-import { canEditIcon, isOwnerStatus, isPublic, isStatus, type Status } from "@/lib/status";
+import { canEditIcon, isOwnerStatus, isPublic, isStatus, needsDrawing, type Status } from "@/lib/status";
 import { cleanAlts } from "@/lib/alts";
 import { toSlug } from "@/lib/slug";
 import { requireAdmin, requireUser } from "@/lib/viewer";
 import { reservedReason } from "@/lib/reserved";
 import { publishKit } from "@/lib/kitPublish";
+import { logIconEvent } from "@/lib/iconEvents";
 
 const EMPTY = "0".repeat(CELLS);
 
@@ -44,14 +45,14 @@ async function findRequest(name: string, except?: number): Promise<{ id: number;
 function clean(name: string, pixels: string, fill: string | null, status: Status) {
   if (!isValidPixels(pixels) || (fill !== null && !isValidPixels(fill))) throw new Error("Invalid pixels");
   if (!isStatus(status)) throw new Error("Invalid status");
-  if (status === "ready" || isPublic(status)) assertDrawn(pixels, fill);
+  if (needsDrawing(status)) assertDrawn(pixels, fill);
   return cleanName(name);
 }
 
-/** Only icons with both variants drawn can be marked ready (and so validated). */
+/** Only icons with both variants drawn can be proposed or marked ready (and so validated). */
 function assertDrawn(pixels: string, fill: string | null) {
-  if (pixels === EMPTY) throw new Error("Draw the regular variant before marking it ready");
-  if (!fill || fill === EMPTY) throw new Error("Draw the fill variant before marking it ready");
+  if (pixels === EMPTY) throw new Error("Draw the regular variant first");
+  if (!fill || fill === EMPTY) throw new Error("Draw the fill variant first");
 }
 
 /** Icons only become new, then validated, by publishing the kit; one that already is can stay so. */
@@ -69,7 +70,7 @@ function revalidate() {
 }
 
 /**
- * Who may change this icon: an admin, or whoever requested it while it's still theirs to draw (requested or wip).
+ * Who may change this icon: an admin, or whoever requested it while it's still theirs (requested, wip or pending).
  * `admin` is false for the requester, whose changes stay off the public pages.
  */
 async function requireIconEditor(id: number) {
@@ -78,7 +79,14 @@ async function requireIconEditor(id: number) {
   if (!row) throw new Error("Icon not found");
   if (!canEditIcon(user, { requestedBy: row.requested_by, status: row.status }))
     throw new Error("You can only edit icons you requested, until they’re marked ready");
-  return { admin: user.role === "admin" };
+  return { user, admin: user.role === "admin" };
+}
+
+/** Tags added and removed, for the history; nothing when they're the same. */
+function tagChanges(before: string[], after: string[]) {
+  const added = after.filter((a) => !before.includes(a));
+  const removed = before.filter((a) => !after.includes(a));
+  return { ...(added.length && { tagsAdded: added }), ...(removed.length && { tagsRemoved: removed }) };
 }
 
 async function iconState(id: number) {
@@ -117,7 +125,10 @@ export async function requestIcon(name: string): Promise<void> {
   const user = await requireUser();
   const n = cleanName(name);
   await assertFreeName(n);
-  await sql`INSERT INTO icons (name, pixels, status, requested_by) VALUES (${n}, ${EMPTY}, 'requested', ${user.id})`;
+  const [row] = await sql`
+    INSERT INTO icons (name, pixels, status, requested_by) VALUES (${n}, ${EMPTY}, 'requested', ${user.id}) RETURNING id
+  `;
+  await logIconEvent(user.id, { id: row.id as number, name: n }, "request");
   revalidate();
 }
 
@@ -128,7 +139,7 @@ export async function createIcon(
   fill: string | null,
   status: Status,
 ): Promise<number> {
-  await requireAdmin();
+  const user = await requireAdmin();
   const n = clean(name, pixels, fill, status);
   assertNotPublishing(status);
   const request = await findRequest(n);
@@ -139,11 +150,13 @@ export async function createIcon(
         WHERE id = ${request.id} RETURNING id
       `
     : await sql`
-        INSERT INTO icons (name, alts, pixels, pixels_fill, status)
-        VALUES (${n}, ${cleanAlts(alts)}, ${pixels}, ${fill}, ${status}) RETURNING id
+        INSERT INTO icons (name, alts, pixels, pixels_fill, status, requested_by)
+        VALUES (${n}, ${cleanAlts(alts)}, ${pixels}, ${fill}, ${status}, ${user.id}) RETURNING id
       `;
+  const id = rows[0].id as number;
+  await logIconEvent(user.id, { id, name: n }, "create", { status, ...(request && { fromRequest: true }) });
   revalidate();
-  return rows[0].id as number;
+  return id;
 }
 
 export async function updateIcon(
@@ -154,20 +167,30 @@ export async function updateIcon(
   fill: string | null,
   status: Status,
 ): Promise<void> {
-  const { admin } = await requireIconEditor(id);
+  const { user, admin } = await requireIconEditor(id);
   const n = clean(name, pixels, fill, status);
-  if (!admin && !isOwnerStatus(status)) throw new Error("An admin marks icons ready once they’re drawn");
+  if (!admin && !isOwnerStatus(status)) throw new Error("An admin marks icons ready: propose it instead");
+  const [before] = await sql`SELECT name, alts, pixels, pixels_fill, status FROM icons WHERE id = ${id}`;
   // Renaming onto an empty request replaces it (admins only: someone else's request isn't theirs to take).
-  assertNotPublishing(status, await iconState(id));
+  assertNotPublishing(status, before as { status: string });
   const request = admin ? await findRequest(n, id) : undefined;
   if (!request) await assertFreeName(n, id);
+  const nextAlts = cleanAlts([...(request?.alts ?? []), ...alts]);
   await sql.transaction([
     sql`DELETE FROM icons WHERE id = ${request?.id ?? null}`,
     sql`
-      UPDATE icons SET name = ${n}, alts = ${cleanAlts([...(request?.alts ?? []), ...alts])}, pixels = ${pixels}, pixels_fill = ${fill}, status = ${status}, updated_at = now()
+      UPDATE icons SET name = ${n}, alts = ${nextAlts}, pixels = ${pixels}, pixels_fill = ${fill}, status = ${status}, updated_at = now()
       WHERE id = ${id}
     `,
   ]);
+  const changes = {
+    ...(before.name !== n && { renamedFrom: before.name }),
+    ...(before.status !== status && { status: [before.status, status] }),
+    ...(before.pixels !== pixels && { regular: true }),
+    ...((before.pixels_fill ?? null) !== fill && { fill: true }),
+    ...tagChanges(before.alts as string[], nextAlts),
+  };
+  if (Object.keys(changes).length) await logIconEvent(user.id, { id, name: n }, "update", changes);
   // A requester's icon isn't on any public page yet.
   if (admin) revalidate();
   else revalidatePath("/manage");
@@ -195,26 +218,28 @@ export async function duplicateIcon(
 }
 
 export async function setIconStatus(id: number, status: Status): Promise<void> {
-  await requireAdmin();
+  const user = await requireAdmin();
   if (!isStatus(status)) throw new Error("Invalid status");
   const before = await iconState(id);
   if (!before) throw new Error("Icon not found");
   assertNotPublishing(status, before);
-  if (status === "ready") assertDrawn(before.pixels, before.pixels_fill);
-  await sql`UPDATE icons SET status = ${status}, updated_at = now() WHERE id = ${id}`;
+  if (needsDrawing(status) && !isPublic(status)) assertDrawn(before.pixels, before.pixels_fill);
+  const [row] = await sql`UPDATE icons SET status = ${status}, updated_at = now() WHERE id = ${id} RETURNING name`;
+  if (before.status !== status) await logIconEvent(user.id, { id, name: row.name as string }, "status", { status: [before.status, status] });
   revalidate();
 }
 
 export async function deleteIcon(id: number): Promise<void> {
-  const { admin } = await requireIconEditor(id);
-  await sql`DELETE FROM icons WHERE id = ${id}`;
+  const { user, admin } = await requireIconEditor(id);
+  const [row] = await sql`DELETE FROM icons WHERE id = ${id} RETURNING name, status`;
+  if (row) await logIconEvent(user.id, { id, name: row.name as string }, "delete", { status: row.status });
   if (admin) revalidate();
   else revalidatePath("/manage");
 }
 
 /** Put the ready icons online and rebuild the kit with them: the only thing that redeploys the site. */
 export async function publishKitNow(): Promise<void> {
-  await requireAdmin();
-  await publishKit();
+  const user = await requireAdmin();
+  await publishKit(user.id);
   revalidate();
 }

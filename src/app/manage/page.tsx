@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { listIcons } from "@/lib/db";
+import { listIcons, sql } from "@/lib/db";
 import { ManageList } from "@/components/ManageList";
 import { currentUser } from "@/lib/viewer";
 import { pageMeta } from "@/lib/meta";
@@ -13,7 +13,11 @@ export default async function ManagePage({ searchParams }: PageProps<"/manage">)
   const { q, mine } = await searchParams;
   const [icons, user] = await Promise.all([listIcons(), currentUser()]);
   const canEdit = user?.role === "admin";
-  const kit = canEdit ? await kitStatus(icons) : null;
+  const [kit, creators] = canEdit
+    ? await Promise.all([kitStatus(icons), sql`SELECT id, name, email FROM users`])
+    : [null, []];
+  // Who added each icon, for admins only: names aren't for everyone, and this page's data is in its HTML.
+  const creatorName = new Map(creators.map((u) => [u.id as number, (u.name as string | null) ?? (u.email as string)]));
 
   return (
     <div className="flex flex-col gap-8">
@@ -41,6 +45,7 @@ export default async function ManagePage({ searchParams }: PageProps<"/manage">)
           createdAt: new Date(i.created_at).toISOString(),
           updatedAt: new Date(i.updated_at).toISOString(),
           requestedBy: i.requested_by ?? null,
+          creator: i.requested_by ? (creatorName.get(i.requested_by) ?? null) : null,
         }))}
       />
     </div>

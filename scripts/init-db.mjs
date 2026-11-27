@@ -13,11 +13,12 @@ await sql`
 `;
 // Each icon has a "regular" drawing and an optional "fill" variant.
 await sql`ALTER TABLE icons ADD COLUMN IF NOT EXISTS pixels_fill CHAR(121)`;
-// Workflow: requested (just a name) → wip → ready → new (by publishing the kit) → validated (by the next publish).
+// Workflow: requested (just a name) → wip → [pending: proposed by a non-admin] → ready → new (by publishing the kit)
+// → validated (by the next publish).
 // New and validated icons are public.
 await sql`ALTER TABLE icons ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'requested'`;
 await sql`ALTER TABLE icons DROP CONSTRAINT IF EXISTS icons_status_check`;
-await sql`ALTER TABLE icons ADD CONSTRAINT icons_status_check CHECK (status IN ('requested', 'wip', 'ready', 'new', 'validated'))`;
+await sql`ALTER TABLE icons ADD CONSTRAINT icons_status_check CHECK (status IN ('requested', 'wip', 'pending', 'ready', 'new', 'validated'))`;
 // Alternative names (tags) used by search, e.g. "love" for heart.
 await sql`ALTER TABLE icons ADD COLUMN IF NOT EXISTS alts TEXT[] NOT NULL DEFAULT '{}'`;
 // The name is the icon's slug: lowercase letters, digits and single dashes, unique.
@@ -77,6 +78,23 @@ await sql`
     last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now()
   )
 `;
-// Who asked for an icon (null for requests made before accounts existed).
+// Who added an icon, by requesting or drawing it: its creator (icons from before accounts were given to the admin).
 await sql`ALTER TABLE icons ADD COLUMN IF NOT EXISTS requested_by INTEGER REFERENCES users(id) ON DELETE SET NULL`;
 console.log("users table ready");
+
+// What happened to each icon, and who did it: created, requested, edited, status changed, deleted, published.
+// No foreign key on the icon, so the history outlives a deleted one.
+await sql`
+  CREATE TABLE IF NOT EXISTS icon_events (
+    id SERIAL PRIMARY KEY,
+    icon_id INTEGER,
+    icon_name TEXT NOT NULL,
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    action TEXT NOT NULL,
+    detail JSONB NOT NULL DEFAULT '{}',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )
+`;
+await sql`CREATE INDEX IF NOT EXISTS icon_events_created_at ON icon_events (created_at DESC)`;
+await sql`CREATE INDEX IF NOT EXISTS icon_events_icon ON icon_events (icon_id, created_at DESC)`;
+console.log("icon_events table ready");

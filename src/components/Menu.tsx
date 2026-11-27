@@ -1,11 +1,22 @@
 "use client";
 
+import Link from "next/link";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 const CloseMenu = createContext<() => void>(() => {});
 
-/** "⋯" button opening a small dropdown; closes on outside click, Escape or selection. */
-export function Menu({ label, disabled, children }: { label: string; disabled?: boolean; children: React.ReactNode }) {
+/** "⋯" button opening a small dropdown; closes on outside click, Escape or selection. `small` fits table rows. */
+export function Menu({
+  label,
+  disabled,
+  small,
+  children,
+}: {
+  label: string;
+  disabled?: boolean;
+  small?: boolean;
+  children: React.ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -24,7 +35,7 @@ export function Menu({ label, disabled, children }: { label: string; disabled?: 
   return (
     <div ref={ref} className="relative">
       <button
-        className="btn w-9 px-0"
+        className={`btn px-0 ${small ? "h-8 w-8" : "w-9"}`}
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -49,6 +60,21 @@ export function Menu({ label, disabled, children }: { label: string; disabled?: 
   );
 }
 
+const itemClass = (danger?: boolean) =>
+  `flex h-8 items-center gap-2 rounded-md px-2 text-left text-sm transition-colors hover:bg-subtle disabled:pointer-events-none disabled:opacity-40 ${
+    danger ? "text-red-600 dark:text-red-400" : ""
+  }`;
+
+/** A menu entry that goes to another page. */
+export function MenuLink({ href, children }: { href: string; children: React.ReactNode }) {
+  const close = useContext(CloseMenu);
+  return (
+    <Link role="menuitem" href={href} onClick={close} className={itemClass()}>
+      {children}
+    </Link>
+  );
+}
+
 export function MenuItem({
   onSelect,
   disabled,
@@ -69,9 +95,7 @@ export function MenuItem({
         close();
         onSelect();
       }}
-      className={`flex h-8 items-center gap-2 rounded-md px-2 text-left text-sm transition-colors hover:bg-subtle disabled:pointer-events-none disabled:opacity-40 ${
-        danger ? "text-red-600 dark:text-red-400" : ""
-      }`}
+      className={itemClass(danger)}
     >
       {children}
     </button>

@@ -46,7 +46,7 @@ export default async function AdminUsersPage() {
         <div className="hidden grid-cols-[1fr_140px_90px_120px_120px] gap-4 bg-foreground px-4 py-2 text-xs text-on-foreground/75 md:grid">
           <span>Account</span>
           <span>Role</span>
-          <span>Requests</span>
+          <span>Icons</span>
           <span>Joined</span>
           <span>Last seen</span>
         </div>
