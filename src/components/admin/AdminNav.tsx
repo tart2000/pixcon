@@ -4,7 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 /** Sections of the back office. */
-const SECTIONS = [{ href: "/admin/users", label: "Users" }];
+const SECTIONS = [
+  { href: "/admin/users", label: "Users" },
+  { href: "/admin/logs", label: "Logs" },
+];
 
 export function AdminNav() {
   const pathname = usePathname();
