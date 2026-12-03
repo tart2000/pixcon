@@ -6,7 +6,7 @@ import { tagLabel, tagPath } from "@/lib/tags";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { VARIANTS, decode, type Variant } from "@/lib/pixels";
 import { GRID_LINES, VIEWBOX, downloadFile, iconSvg, slugify, svgToPng, type StyleId } from "@/lib/svg";
-import { useIconColor } from "@/lib/iconColor";
+import { shownColor, useIconColor } from "@/lib/iconColor";
 import { useViewer } from "@/components/AuthProvider";
 import { kitTag } from "@/lib/kit";
 import { editUrl, iconUrl } from "@/lib/paths";
@@ -65,6 +65,7 @@ export function IconDetails({
   const [copied, setCopied] = useState<"name" | "link" | "code" | null>(null);
   const [format, setFormat] = useState<"html" | "svg" | "png">("html");
   const color = useIconColor();
+  const shown = shownColor(color);
   const pixels = variant === "fill" ? (icon.fill ?? icon.pixels) : icon.pixels;
   const svg = iconSvg(decode(pixels), style, { color: color ?? undefined, grid });
   const tag = kitTag(icon.name, style, variant, grid);
@@ -158,12 +159,12 @@ export function IconDetails({
                     <path d={GRID_LINES} className="fill-none stroke-border" strokeWidth={0.6} />
                   </svg>
                 )}
-                <IconGlyph pixels={pixels} style={style} size={176} color={color} grid={grid} className="relative" />
+                <IconGlyph pixels={pixels} style={style} size={176} color={shown} grid={grid} className="relative" />
               </div>
             </div>
             <div className="flex items-end justify-center gap-5 border-t border-border py-4">
               {[16, 24, 32, 48].map((size) => (
-                <IconGlyph key={size} pixels={pixels} style={style} size={size} color={color} grid={grid} />
+                <IconGlyph key={size} pixels={pixels} style={style} size={size} color={shown} grid={grid} />
               ))}
             </div>
           </div>

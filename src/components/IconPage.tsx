@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import type { Variant } from "@/lib/pixels";
-import { useIconColor } from "@/lib/iconColor";
+import { shownColor, useIconColor } from "@/lib/iconColor";
 import { iconUrl } from "@/lib/paths";
 import { categoryPath } from "@/lib/categories";
 import { DEFAULT_STYLE, STYLES, type StyleId } from "@/lib/svg";
@@ -29,6 +29,7 @@ export function IconPage({
   const [variant, setVariant] = useState<Variant>("regular");
   const [grid, setGrid] = useState(false);
   const color = useIconColor();
+  const shown = shownColor(color);
   const track = useRef<HTMLUListElement>(null);
   /** Slide the related icons by most of a screenful. */
   const slide = (dir: 1 | -1) => {
@@ -114,7 +115,7 @@ export function IconPage({
                     pixels={(variant === "fill" ? i.fill : null) ?? i.pixels}
                     style={style}
                     size={56}
-                    color={color}
+                    color={shown}
                     grid={grid}
                   />
                   <span className="w-full truncate text-center font-mono text-xs text-muted">{i.name}</span>

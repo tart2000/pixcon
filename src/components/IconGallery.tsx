@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { VARIANTS, decode, type Variant } from "@/lib/pixels";
 import { DEFAULT_STYLE, downloadFile, iconSvg, slugify, styleFrom, type StyleId } from "@/lib/svg";
-import { useIconColor } from "@/lib/iconColor";
+import { shownColor, useIconColor } from "@/lib/iconColor";
 import { ColorPicker } from "./ColorPicker";
 import { IconGlyph } from "./IconGlyph";
 import { KitIcon, KitScript } from "./KitIcon";
@@ -40,6 +40,7 @@ export function IconGallery({ icons }: { icons: Item[] }) {
   const [size, setSize] = useState(68);
   const [copied, setCopied] = useState<number | null>(null);
   const color = useIconColor();
+  const shown = shownColor(color);
 
   // The search (?q=) and the open icon (?icon=name) live in the URL so both can be shared; back closes the icon.
   const search = useSyncExternalStore(subscribeUrl, () => location.search, () => "");
@@ -199,10 +200,10 @@ export function IconGallery({ icons }: { icons: Item[] }) {
                 aria-current={active ? "true" : undefined}
                 onClick={() => setCategory(c.slug)}
                 className={`flex shrink-0 items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-subtle ${
-                  active ? "bg-subtle font-semibold text-foreground" : "text-muted"
+                  active ? "bg-accent-soft font-semibold text-foreground" : "text-muted"
                 }`}
               >
-                {glyph && <IconGlyph pixels={glyph.pixels} style={style} size={22} color={color} />}
+                {glyph && <IconGlyph pixels={glyph.pixels} style={style} size={22} color={shown} />}
                 <span>{c.label}</span>
                 <span className="font-mono text-xs lg:ml-auto">{c.total}</span>
               </button>
@@ -241,7 +242,7 @@ export function IconGallery({ icons }: { icons: Item[] }) {
                   pixels={robot.pixels}
                   style={style}
                   size={112}
-                  color={color}
+                  color={shown}
                   className="transition-transform group-hover:-rotate-6 group-hover:scale-110"
                 />
               )}
@@ -263,7 +264,7 @@ export function IconGallery({ icons }: { icons: Item[] }) {
             return (
               <li
                 key={i.id}
-                className="group relative flex flex-col items-center gap-3 bg-background px-3 pt-8 pb-4 shadow-[1px_1px_0_0_var(--border)]"
+                className="group relative flex flex-col items-center gap-3 bg-background px-3 pt-8 pb-4 shadow-[1px_1px_0_0_var(--border)] transition-colors hover:bg-subtle"
               >
                 {/* A real link to the icon's page (for crawlers, new tabs and copy-link), opened as a popup here.
                     A plain <a>, not <Link>: prefetching a thousand pages would be wasteful. */}
@@ -284,14 +285,14 @@ export function IconGallery({ icons }: { icons: Item[] }) {
                     style={style}
                     variant={variant}
                     size={size}
-                    color={color}
+                    color={shown}
                     grid={grid}
                     className={missing ? "opacity-15" : undefined}
                   />
                   <span className="w-full truncate text-center font-mono text-xs text-muted">{i.name}</span>
                 </a>
                 {i.isNew && (
-                  <span className="absolute top-2 left-2 rounded-full bg-foreground px-1.5 py-0.5 font-mono text-[10px] leading-none font-semibold tracking-wide text-on-foreground uppercase">
+                  <span className="absolute top-2 left-2 rounded-full bg-accent px-1.5 py-0.5 font-mono text-[10px] leading-none font-semibold tracking-wide text-on-accent uppercase">
                     New
                   </span>
                 )}

@@ -82,6 +82,8 @@ export function HeroPattern({ icons }: { icons: { pixels: string; fill: string |
               width={PITCH}
               height={PITCH}
               opacity={0.25 + rand(n + 5000) * 0.6}
+              // About one in four in the theme's accent (the text colour in the default theme).
+              style={rand(n + 9000) < 0.25 ? { fill: "var(--accent)" } : undefined}
             />
           </g>
         ))}

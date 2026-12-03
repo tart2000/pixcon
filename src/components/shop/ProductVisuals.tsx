@@ -17,7 +17,7 @@ export function ProductPreview({ product, color, pixels, style, ink }: Design) {
 /** Class of a product tab; it inverts when active, or on hover inside a `group`. */
 export const productTabClass = (active: boolean) =>
   `flex flex-col items-center gap-2 rounded-xl border-2 px-2 py-3 text-center whitespace-nowrap sm:flex-row sm:gap-3 sm:px-4 sm:text-left transition-colors ${
-    active ? "border-foreground bg-foreground text-on-foreground" : "border-border hover:border-border-strong"
+    active ? "border-foreground bg-foreground text-on-foreground" : "border-border bg-background hover:border-border-strong"
   }`;
 
 /** A product tab's content: the product's own icon, its name and its lowest price. */

@@ -18,7 +18,7 @@ import {
   type Variant,
 } from "@/lib/pixels";
 import { GRID_LINES, STYLES, VIEWBOX, downloadFile, iconPath, iconSvg, slugify, type StyleId } from "@/lib/svg";
-import { useIconColor } from "@/lib/iconColor";
+import { shownColor, useIconColor } from "@/lib/iconColor";
 import { ColorPicker } from "./ColorPicker";
 import { IconGlyph } from "./IconGlyph";
 import { Segmented } from "./Segmented";
@@ -81,6 +81,7 @@ export function Editor({ icon, initialVariant = "regular", knownAlts, position, 
   });
   const [style, setStyle] = useState<StyleId>("pixel");
   const color = useIconColor();
+  const shown = shownColor(color);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -364,7 +365,7 @@ export function Editor({ icon, initialVariant = "regular", knownAlts, position, 
             <rect x={center * 10} width={10} height="100%" className="fill-subtle" />
             <rect y={center * 10} width="100%" height={10} className="fill-subtle" />
             <path d={GRID_LINES} className="stroke-border" strokeWidth={0.15} fill="none" />
-            <path d={iconPath(grid, style)} className="fill-foreground" style={color ? { fill: color } : undefined} />
+            <path d={iconPath(grid, style)} className="fill-foreground" style={shown ? { fill: shown } : undefined} />
           </svg>
         </div>
         <p className="text-center text-xs text-muted">
@@ -459,7 +460,7 @@ export function Editor({ icon, initialVariant = "regular", knownAlts, position, 
                   style === s.id ? "bg-subtle" : "bg-background hover:bg-subtle"
                 }`}
               >
-                <IconGlyph pixels={grid} style={s.id} size={32} color={color} />
+                <IconGlyph pixels={grid} style={s.id} size={32} color={shown} />
                 <span className={`text-xs ${style === s.id ? "text-foreground" : "text-muted"}`}>{s.label}</span>
               </button>
             ))}
@@ -470,7 +471,7 @@ export function Editor({ icon, initialVariant = "regular", knownAlts, position, 
           </div>
           <div className="flex items-end justify-center gap-4 rounded-lg border border-border py-4">
             {[16, 24, 32, 48].map((size) => (
-              <IconGlyph key={size} pixels={grid} style={style} size={size} color={color} />
+              <IconGlyph key={size} pixels={grid} style={style} size={size} color={shown} />
             ))}
           </div>
         </div>

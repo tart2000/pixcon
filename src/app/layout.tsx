@@ -76,7 +76,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col font-sans">
         <AuthProvider>
         <ThemeSync />
-        <header className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur">
+        <header className="sticky top-0 z-40 border-b border-border bg-background/80 shadow-[0_3px_0_0_var(--edge)] backdrop-blur">
           <div className="flex h-14 items-center justify-between px-4 sm:px-6">
             <Link href="/" className="flex items-center gap-2 font-display text-xl">
               <Logo />
@@ -135,8 +135,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
 
 function Logo() {
   return (
-    <svg width="32" height="32" viewBox="0 0 110 110" fill="currentColor" aria-hidden>
-      <path d="M10 0h70v10h-70zM10 10h80v10h-80zM10 20h30v10h-30zM50 20h10v10h-10zM70 20h30v10h-30zM10 30h30v10h-30zM50 30h10v10h-10zM70 30h30v10h-30zM10 40h90v10h-90zM10 50h20v10h-20zM40 50h30v10h-30zM80 50h20v10h-20zM10 60h30v10h-30zM70 60h30v10h-30zM10 70h80v10h-80zM10 80h70v10h-70zM10 90h40v10h-40zM10 100h40v10h-40z" />
+    // The theme's marker colour printed slightly offset behind it, like a two-ink print (nothing in the default theme).
+    <svg width="32" height="32" viewBox="0 0 120 120" fill="currentColor" aria-hidden>
+      <path d={LOGO} transform="translate(10 10)" style={{ fill: "var(--highlight)" }} />
+      <path d={LOGO} />
     </svg>
   );
 }
+
+const LOGO = "M10 0h70v10h-70zM10 10h80v10h-80zM10 20h30v10h-30zM50 20h10v10h-10zM70 20h30v10h-30zM10 30h30v10h-30zM50 30h10v10h-10zM70 30h30v10h-30zM10 40h90v10h-90zM10 50h20v10h-20zM40 50h30v10h-30zM80 50h20v10h-20zM10 60h30v10h-30zM70 60h30v10h-30zM10 70h80v10h-80zM10 80h70v10h-70zM10 90h40v10h-40zM10 100h40v10h-40z";

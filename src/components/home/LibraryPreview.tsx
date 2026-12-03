@@ -43,7 +43,7 @@ export function LibraryPreview({ icons, total }: { icons: Item[]; total: number 
             <Link
               href={`/icons?icon=${encodeURIComponent(i.name)}`}
               title={i.name}
-              className="flex aspect-square items-center justify-center transition-colors hover:bg-subtle"
+              className="flex aspect-square items-center justify-center transition-colors hover:bg-accent hover:text-on-accent"
             >
               <IconGlyph pixels={(variant === "fill" && i.fill) || i.pixels} style={style} size={36} grid={grid} />
             </Link>

@@ -39,3 +39,9 @@ function store(key: string) {
 const color = store(COLOR_KEY);
 export const useIconColor = () => findSwatch(color.use())?.main ?? null;
 export const setIconColor = color.write;
+
+/**
+ * How the picked colour shows on screen: the theme's icon colour (its deep main on a light page, its bright accent on
+ * a dark one) rather than the raw hex, which stays for downloads and copies. null keeps the text colour.
+ */
+export const shownColor = (picked: string | null) => (picked ? "var(--icon-color)" : null);

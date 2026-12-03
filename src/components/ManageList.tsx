@@ -219,12 +219,12 @@ export function ManageList({
               aria-pressed={filter === s.id}
               // Same look as "My requests": the active filter is filled, so it's clear which one applies.
               className={`inline-flex h-8 items-center gap-2 rounded-md px-3 text-sm transition-colors ${
-                filter === s.id ? "bg-foreground text-on-foreground" : "text-muted hover:bg-subtle hover:text-foreground"
+                filter === s.id ? "bg-accent text-on-accent" : "text-muted hover:bg-subtle hover:text-foreground"
               }`}
             >
               {"dot" in s && <span className={`size-2 rounded-full ${s.dot}`} />}
               {s.label}
-              <span className={`font-mono text-xs ${filter === s.id ? "text-on-foreground/75" : "text-muted"}`}>
+              <span className={`font-mono text-xs ${filter === s.id ? "text-on-accent/75" : "text-muted"}`}>
                 {counts[s.id]}
               </span>
             </button>

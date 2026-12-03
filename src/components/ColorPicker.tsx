@@ -64,7 +64,7 @@ const Dot = ({ main }: { main: string | null }) => (
   />
 );
 
-/** Main colour with its secondary in the bottom-right corner; null = default theme. */
+/** Main colour, then its accent and its secondary towards the bottom-right corner; null = default theme. */
 function SwatchButton({
   main,
   active,
@@ -78,15 +78,15 @@ function SwatchButton({
   return (
     <button
       onClick={() => onPick(main)}
-      title={swatch ? `${swatch.name} · ${swatch.main} / ${swatch.secondary}` : "Auto (default theme)"}
+      title={swatch ? `${swatch.name} · ${swatch.main} / ${swatch.accent}` : "Auto · black & white / lime"}
       aria-pressed={active}
       className={`aspect-square w-full overflow-hidden rounded-md border transition-transform hover:scale-110 ${
         active ? "border-foreground ring-2 ring-foreground/20" : "border-border-strong"
       }`}
       style={{
         background: swatch
-          ? `linear-gradient(135deg, ${swatch.main} 55%, ${swatch.secondary} 55%)`
-          : "linear-gradient(135deg, #171717 55%, #ffffff 55%)",
+          ? `linear-gradient(135deg, ${swatch.main} 50%, ${swatch.accent} 50% 72%, ${swatch.secondary} 72%)`
+          : "linear-gradient(135deg, #171717 50%, #b6f23d 50% 72%, #ffffff 72%)",
       }}
     />
   );

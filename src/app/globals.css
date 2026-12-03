@@ -7,8 +7,21 @@
   --subtle: #fafafa;
   --border: #eaeaea;
   --border-strong: #d4d4d4;
-  --accent: #0070f3;
   --on-foreground: var(--background);
+  /* Theme touches: accent fills (playful shadows, badges, active states), the marker behind highlighted words, a
+     coloured edge on blocks and bars, the colour icons are drawn in on screen, and focus rings. The default ("Auto")
+     theme is black and white with a lime; a picked colour replaces all three (see [data-color] below). */
+  --accent: #b6f23d;
+  --on-accent: #171717;
+  --accent-soft: #f1fdd6;
+  --highlight: #b6f23d;
+  --edge: #b6f23d;
+  --icon-color: var(--foreground);
+  --ring: color-mix(in srgb, #b6f23d 70%, transparent);
+}
+::selection {
+  background: var(--highlight);
+  color: #171717;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -19,21 +32,50 @@
     --subtle: #111111;
     --border: #262626;
     --border-strong: #3a3a3a;
-    --accent: #3291ff;
+    --accent-soft: #253209;
+    /* Light text sits on the marker here: a deep lime keeps it readable. */
+    --highlight: #3f5a0c;
+  }
+  :root:not([data-color]) ::selection {
+    color: #ededed;
   }
 }
 
-/* Colour theme picked by the viewer (see lib/palette.ts): its main colour replaces
-   the foreground, its secondary tint replaces the subtle backgrounds. */
+/* Colour theme picked by the viewer (see lib/palette.ts): one hue in three tones. The deep main colour takes over
+   text, buttons and icons, its pale tint the page background, and its bright accent everything that should pop. */
 :root[data-color] {
   --foreground: var(--main);
-  --on-foreground: var(--on-main);
+  --on-foreground: #ffffff;
   --subtle: var(--main-secondary);
+  --border: color-mix(in srgb, var(--main) 14%, white);
+  --border-strong: color-mix(in srgb, var(--main) 30%, white);
+  --muted: color-mix(in srgb, var(--main) 70%, #666666);
+  --accent: var(--main-accent);
+  --on-accent: var(--main);
+  --accent-soft: var(--main-accent);
+  --highlight: var(--main-accent);
+  --edge: var(--main-accent);
+  --icon-color: var(--main);
+  --ring: color-mix(in srgb, var(--main-accent) 60%, transparent);
+}
+:root[data-color] ::selection {
+  background: var(--main-accent);
+  color: var(--main);
 }
 
+/* On a dark page the tones swap: the bright accent becomes the text colour, the deep main the surfaces. */
 @media (prefers-color-scheme: dark) {
   :root[data-color] {
-    --subtle: color-mix(in srgb, var(--main) 16%, var(--background));
+    --foreground: var(--main-accent);
+    --on-foreground: var(--main);
+    --subtle: color-mix(in srgb, var(--main) 35%, var(--background));
+    --border: color-mix(in srgb, var(--main-accent) 18%, var(--background));
+    --border-strong: color-mix(in srgb, var(--main-accent) 32%, var(--background));
+    --muted: color-mix(in srgb, var(--main-accent) 65%, #a1a1a1);
+    --accent-soft: color-mix(in srgb, var(--main) 70%, var(--background));
+    --highlight: color-mix(in srgb, var(--main) 80%, var(--background));
+    --edge: var(--main);
+    --icon-color: var(--main-accent);
   }
 }
 
@@ -46,6 +88,11 @@
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
   --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-highlight: var(--highlight);
+  --color-edge: var(--edge);
+  --color-ring: var(--ring);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --font-display: var(--font-londrina);
@@ -73,7 +120,7 @@ body {
   @apply inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border bg-background px-3 text-sm font-medium transition-colors hover:bg-subtle hover:border-border-strong disabled:pointer-events-none disabled:opacity-50;
 }
 .btn-primary {
-  @apply inline-flex h-9 items-center justify-center gap-2 rounded-md bg-foreground px-4 text-sm font-medium text-on-foreground transition-opacity hover:opacity-85 disabled:pointer-events-none disabled:opacity-50;
+  @apply inline-flex h-9 items-center justify-center gap-2 rounded-md bg-foreground px-4 text-sm font-medium text-on-foreground transition-[opacity,box-shadow] hover:opacity-85 hover:shadow-[0_0_0_3px_var(--ring)] disabled:pointer-events-none disabled:opacity-50;
 }
 .btn-icon {
   @apply inline-flex size-8 items-center justify-center rounded-md text-muted transition-colors hover:bg-subtle hover:text-foreground disabled:pointer-events-none disabled:opacity-40;
@@ -81,7 +128,8 @@ body {
 /* Chunky call-to-action with a hard pixel shadow that presses in on click. */
 .btn-fun {
   @apply inline-flex h-12 items-center justify-center gap-2.5 rounded-lg border-2 border-foreground bg-background px-6 text-base font-semibold text-foreground transition-[translate,box-shadow] duration-100;
-  --fun-shadow: var(--foreground);
+  /* The accent when a colour is picked; the foreground in the default theme. */
+  --fun-shadow: var(--accent);
   box-shadow: 4px 4px 0 0 var(--fun-shadow);
 }
 .btn-fun:hover {
@@ -94,11 +142,25 @@ body {
 }
 .btn-fun-primary {
   @apply bg-foreground text-on-foreground;
-  /* Same colour as the button would vanish: the main colour, a touch darker. */
+  /* Default theme: the accent is the button's own colour and would vanish, so a touch darker. */
   --fun-shadow: color-mix(in srgb, var(--foreground) 75%, black);
 }
+:root[data-color] .btn-fun-primary {
+  --fun-shadow: var(--accent);
+}
+/* A word run over with a marker in the theme's accent (nothing in the default theme). */
+.mark {
+  background: linear-gradient(transparent 50%, var(--highlight) 50%, var(--highlight) 92%, transparent 92%);
+  padding: 0 0.08em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+/* Dark blocks (the kit's weight, the bundle banner) get a hard accent shadow, like the fun buttons. */
+.edge {
+  box-shadow: 6px 6px 0 0 var(--edge);
+}
 .input {
-  @apply h-9 rounded-md border border-border bg-background px-3 text-sm outline-none transition-colors placeholder:text-muted focus:border-border-strong focus:ring-2 focus:ring-foreground/10;
+  @apply h-9 rounded-md border border-border bg-background px-3 text-sm outline-none transition-colors placeholder:text-muted focus:border-border-strong focus:ring-2 focus:ring-ring;
 }
 }
 
@@ -143,7 +205,7 @@ body {
 .range::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 999px;
-  background: linear-gradient(to right, var(--foreground) var(--fill, 0%), var(--border) var(--fill, 0%));
+  background: linear-gradient(to right, var(--accent) var(--fill, 0%), var(--border) var(--fill, 0%));
 }
 .range::-webkit-slider-thumb {
   -webkit-appearance: none;
@@ -164,7 +226,7 @@ body {
 .range::-moz-range-progress {
   height: 4px;
   border-radius: 999px;
-  background: var(--foreground);
+  background: var(--accent);
 }
 .range::-moz-range-thumb {
   width: 14px;

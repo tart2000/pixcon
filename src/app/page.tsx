@@ -110,7 +110,7 @@ export default async function Home() {
           <h1 className="font-display text-6xl leading-[0.95] sm:text-7xl">
             Pixel icons
             <br />
-            with personality.
+            with <span className="mark">personality.</span>
           </h1>
           <p className="max-w-xl text-lg text-muted">
             Free to use, forever. Add one tiny script and drop icons straight into your HTML. Pick a style, pick a
@@ -139,7 +139,7 @@ export default async function Home() {
         ))}
         {/* The kit's weight, measured on the built file: the highlight of the row. */}
         {kb && (
-          <div className="flex flex-col gap-3 rounded-xl bg-foreground p-6 text-on-foreground">
+          <div className="flex flex-col gap-3 rounded-xl bg-accent p-6 text-on-accent shadow-[6px_6px_0_0_var(--foreground)]">
             <span className="opacity-70">{glyph("code", 24)}</span>
             <span className="font-display text-6xl">{kb} KB</span>
             <span className="opacity-80">Every icon in one tiny file</span>
@@ -159,15 +159,15 @@ export default async function Home() {
                 key={st.id}
                 href={`/icons?style=${st.id}`}
                 title={`Browse the icons in ${st.label}`}
-                className="flex w-full items-center gap-5 rounded-xl border border-border bg-background p-5 transition-colors hover:border-border-strong hover:bg-subtle sm:w-[calc((100%-2rem)/3)]"
+                className="group flex w-full items-center gap-5 rounded-xl border border-border bg-background p-5 transition-[background-color,border-color,box-shadow,translate] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:border-on-accent hover:bg-accent hover:text-on-accent hover:shadow-[6px_6px_0_0_var(--on-accent)] sm:w-[calc((100%-2rem)/3)]"
               >
-                <div className="flex shrink-0 items-center justify-center rounded-lg bg-subtle p-4">
+                <div className="flex shrink-0 items-center justify-center rounded-lg bg-subtle p-4 transition-colors group-hover:bg-on-accent group-hover:text-accent">
                   {i && <IconGlyph pixels={(fill && i.fill) || i.pixels} style={st.id} size={128} />}
                 </div>
                 <div className="flex min-w-0 flex-col gap-1">
                   <h3 className="font-display text-2xl">{st.label}</h3>
-                  <code className="font-mono text-xs whitespace-nowrap text-muted">px-{st.id}</code>
-                  <p className="mt-1 text-sm text-muted">{text}</p>
+                  <code className="font-mono text-xs whitespace-nowrap text-muted group-hover:text-on-accent/75">px-{st.id}</code>
+                  <p className="mt-1 text-sm text-muted group-hover:text-on-accent/75">{text}</p>
                 </div>
               </Link>
             );
@@ -194,7 +194,7 @@ export default async function Home() {
                     key={i.name}
                     href={`/icons?icon=${encodeURIComponent(i.name)}`}
                     title={i.name}
-                    className="flex h-14 items-center justify-center rounded-lg transition-colors hover:bg-subtle"
+                    className="flex h-14 items-center justify-center rounded-lg transition-colors hover:bg-accent hover:text-on-accent"
                   >
                     <IconGlyph pixels={i.pixels} style="liquid-blob" size={36} />
                   </Link>
@@ -250,7 +250,7 @@ export default async function Home() {
       </section>
 
       {/* The paid bundle: linked from here only, not from the nav. Its wall shuffles like the bundle page's. */}
-      <section className="grid items-center gap-10 overflow-hidden rounded-xl bg-foreground p-6 text-on-foreground sm:p-10 lg:grid-cols-2">
+      <section className="edge grid items-center gap-10 overflow-hidden rounded-xl bg-foreground p-6 text-on-foreground sm:p-10 lg:grid-cols-2">
         <BundleWall
           drawings={bundleSample}
           count={24}
@@ -326,7 +326,9 @@ export default async function Home() {
 function SectionTitle({ eyebrow, title }: { eyebrow: string; title: string }) {
   return (
     <div className="flex flex-col items-center gap-3 text-center">
-      <span className="font-mono text-xs tracking-[0.2em] text-muted uppercase">{eyebrow}</span>
+      <span className="rounded-full bg-highlight px-2.5 py-1 font-mono text-xs tracking-[0.2em] text-muted uppercase">
+        {eyebrow}
+      </span>
       <h2 className="font-display text-4xl sm:text-5xl">{title}</h2>
     </div>
   );
