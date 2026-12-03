@@ -14,7 +14,7 @@ await sql`
 // Each icon has a "regular" drawing and an optional "fill" variant.
 await sql`ALTER TABLE icons ADD COLUMN IF NOT EXISTS pixels_fill CHAR(121)`;
 // Workflow: requested (just a name) → wip → [pending: proposed by a non-admin] → ready → new (by publishing the kit)
-// → validated (by the next publish).
+// → validated (by a later publish, once a week has passed since its last edit).
 // New and validated icons are public.
 await sql`ALTER TABLE icons ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'requested'`;
 await sql`ALTER TABLE icons DROP CONSTRAINT IF EXISTS icons_status_check`;

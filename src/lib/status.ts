@@ -1,8 +1,9 @@
 /**
  * Icon workflow: someone requests a name, someone draws it, it's marked ready (or, drawn by someone who isn't an admin,
  * proposed: pending until an admin marks it ready), then publishing the kit makes it new.
- * The next publish turns it validated, as the following batch becomes new. New and validated icons are public (site,
- * kit, bundle): they go live together, when the kit is published; new ones get a badge in the library.
+ * A later publish turns it validated once a week has passed since its last edit, as the following batch becomes new.
+ * New and validated icons are public (site, kit, bundle): they go live together, when the kit is published; new ones
+ * get a badge in the library.
  */
 export const STATUSES = [
   { id: "requested", label: "Requested", dot: "bg-neutral-400" },
