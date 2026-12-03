@@ -76,7 +76,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col font-sans">
         <AuthProvider>
         <ThemeSync />
-        <header className="sticky top-0 z-10 border-b border-border bg-background/80 backdrop-blur">
+        <header className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur">
           <div className="flex h-14 items-center justify-between px-4 sm:px-6">
             <Link href="/" className="flex items-center gap-2 font-display text-xl">
               <Logo />
