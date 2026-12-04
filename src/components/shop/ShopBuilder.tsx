@@ -5,6 +5,9 @@ import { VARIANTS, type Variant } from "@/lib/pixels";
 import type { StyleId } from "@/lib/svg";
 import { matchesQuery } from "@/lib/alts";
 import { useViewer } from "@/components/AuthProvider";
+import Link from "next/link";
+import { BLANK, decodeCells, encodeCells, filledCells, type Slot } from "@/lib/composition";
+import { ArtSvg } from "../ArtSvg";
 import {
   INKS,
   PRODUCTS,
@@ -31,11 +34,11 @@ import { StyleSelect } from "../StyleSelect";
 import { CloseIcon } from "../UiIcons";
 
 type Item = { name: string; alts: string[]; pixels: string; fill: string | null };
-type Initial = Record<"product" | "icon" | "style" | "variant" | "ink" | "color" | "size", string | null>;
+type Initial = Record<"product" | "icon" | "icons" | "compo" | "style" | "variant" | "ink" | "color" | "size", string | null>;
 
 const euros = new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR" });
 
-const INITIAL_KEYS = ["product", "icon", "style", "variant", "ink", "color", "size"] as const;
+const INITIAL_KEYS = ["product", "icon", "icons", "compo", "style", "variant", "ink", "color", "size"] as const;
 const noSubscribe = () => () => {};
 // The link as the page opened: the creator then rewrites the URL as you go, which mustn't restart it.
 let openedWith: string | undefined;
@@ -74,11 +77,28 @@ export function ShopBuilder({ icons, initial, syncUrl = true }: { icons: Item[];
   );
   const [size, setSize] = useState(() => (color.sizes.find((s) => s.size === initial.size) ?? defaultSize(color)).size);
 
+  // A composition sent from the admin (?icons=heart,cat.fill,…): every icon of it must be in the shop.
+  const [composition, setComposition] = useState<Slot[] | null>(() => {
+    const cells = decodeCells(initial.icons);
+    return cells && cells.length > 1 && filledCells(cells).every((c) => icons.some((i) => i.name === c.icon)) ? cells : null;
+  });
+  const compoId = composition && Number(initial.compo) > 0 ? Number(initial.compo) : null;
   const icon = icons.find((i) => i.name === iconName);
   // Icons without a fill variant only come in regular.
   const variants = icon?.fill ? VARIANTS : VARIANTS.filter((v) => v.id === "regular");
   const shownVariant = icon?.fill ? variant : "regular";
   const pixels = icon && (shownVariant === "fill" ? icon.fill! : icon.pixels);
+  // What gets printed: the composition's icons, or the one icon.
+  const cells: Slot[] = composition ?? (icon ? [{ icon: icon.name, variant: shownVariant }] : []);
+  const art = composition
+    ? composition.map((c) => {
+        if (!c) return BLANK;
+        const i = icons.find((x) => x.name === c.icon)!;
+        return c.variant === "fill" && i.fill ? i.fill : i.pixels;
+      })
+    : pixels
+      ? [pixels]
+      : [];
   const sized = color.sizes.find((s) => s.size === size) ?? defaultSize(color);
   const price = priceOf(product, sized.cost);
   const [paying, startPaying] = useTransition();
@@ -91,9 +111,9 @@ export function ShopBuilder({ icons, initial, syncUrl = true }: { icons: Item[];
       try {
         const url = await startCheckout({
           product: product.slug,
-          icon: icon!.name,
+          cells,
+          ...(compoId && { compo: compoId }),
           style,
-          variant: shownVariant,
           ink,
           color: color.name,
           size: sized.size,
@@ -126,15 +146,16 @@ export function ShopBuilder({ icons, initial, syncUrl = true }: { icons: Item[];
     if (!icon) return;
     const params = new URLSearchParams({
       product: product.slug,
-      icon: icon.name,
+      ...(composition
+        ? { icons: encodeCells(composition), ...(compoId && { compo: String(compoId) }) }
+        : { icon: icon.name, variant: shownVariant }),
       style,
-      variant: shownVariant,
       ink: ink.slice(1),
       ...(product.catalog.colors.length > 1 && { color: color.name.toLowerCase() }),
       ...(color.sizes.length > 1 && { size: sized.size }),
     });
     if (syncUrl) window.history.replaceState(null, "", `?${params}`);
-  }, [syncUrl, product, icon, style, shownVariant, ink, color, sized]);
+  }, [syncUrl, product, icon, composition, compoId, style, shownVariant, ink, color, sized]);
 
   if (!icon || !pixels) return <p className="text-muted">No icons yet.</p>;
 
@@ -143,20 +164,44 @@ export function ShopBuilder({ icons, initial, syncUrl = true }: { icons: Item[];
       <ProductTabs icons={icons} style={style} value={product} onChange={pickProduct} />
       <div className="grid items-start gap-8 md:grid-cols-[1.15fr_1fr]">
         <div className="flex flex-col gap-3 md:sticky md:top-20">
-          <ProductPreview product={product} color={color} pixels={pixels} style={style} ink={ink} />
+          <ProductPreview product={product} color={color} art={art} style={style} ink={ink} />
           <p className="text-center text-xs text-muted">
-            Preview · {product.design.label} · icon {cm(product.design.width)} wide
+            Preview · {product.design.label} · {composition ? `${filledCells(composition).length} icons,` : "icon"}{" "}
+            {cm(product.design.width)} wide
           </p>
         </div>
 
         <div className="flex min-w-0 flex-col gap-6">
-          <Field label="Icon" value={icon.name}>
-            <IconPicker icons={icons} value={icon.name} onChange={setIconName} style={style} variant={shownVariant} />
-          </Field>
+          {composition ? (
+            <Field
+              label="Composition"
+              value={`${filledCells(composition).length} icons`}
+              action={
+                <span className="flex gap-3 text-xs">
+                  {compoId && (
+                    <Link href={`/admin/compositions/${compoId}`} className="text-muted underline underline-offset-2 hover:text-foreground">
+                      Edit
+                    </Link>
+                  )}
+                  <button className="text-muted underline underline-offset-2 hover:text-foreground" onClick={() => setComposition(null)}>
+                    Single icon instead
+                  </button>
+                </span>
+              }
+            >
+              <div className="flex items-center justify-center rounded-lg border border-border bg-background p-4">
+                <ArtSvg art={art} style={style} className="max-h-40 w-full max-w-72" />
+              </div>
+            </Field>
+          ) : (
+            <Field label="Icon" value={icon.name}>
+              <IconPicker icons={icons} value={icon.name} onChange={setIconName} style={style} variant={shownVariant} />
+            </Field>
+          )}
 
           <div className="flex flex-wrap items-center gap-2">
             <StyleSelect value={style} onChange={setStyle} />
-            <Segmented label="Variant" options={variants} value={shownVariant} onChange={setVariant} />
+            {!composition && <Segmented label="Variant" options={variants} value={shownVariant} onChange={setVariant} />}
           </div>
 
           <Field label="Icon colour" value={findProductInk(product, ink)?.name}>
@@ -197,9 +242,12 @@ export function ShopBuilder({ icons, initial, syncUrl = true }: { icons: Item[];
                 <span className="text-xs text-muted">VAT included</span>
               </span>
             </div>
-            <button className="btn-primary h-11" onClick={checkout} disabled={paying}>
+            <button className="btn-primary h-11" onClick={checkout} disabled={paying || (!!composition && !canEdit)}>
               {paying ? "Opening checkout…" : "Checkout"}
             </button>
+            {composition && !canEdit && (
+              <p className="text-center text-sm text-muted">Compositions can’t be ordered yet.</p>
+            )}
             {payError && <p className="text-center text-sm text-red-600 dark:text-red-400">{payError}</p>}
             <p className="text-center text-xs text-muted">
               Shipping {euros.format(SHIPPING_PRICE)} to the EU · Printed on demand, delivered in 5–10 business days
@@ -214,7 +262,7 @@ export function ShopBuilder({ icons, initial, syncUrl = true }: { icons: Item[];
             {canEdit && (
               <a
                 className="text-center text-xs text-muted underline underline-offset-2 hover:text-foreground"
-                href={printUrl({ product: product.slug, icon: icon.name, style, variant: shownVariant, ink })}
+                href={printUrl({ product: product.slug, cells, style, ink })}
                 target="_blank"
               >
                 Open the print file (dev only)

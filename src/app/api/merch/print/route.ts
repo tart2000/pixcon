@@ -1,10 +1,12 @@
 import { Resvg } from "@resvg/resvg-js";
-import { getPublicIconByName } from "@/lib/db";
+import { getPublicIconsByNames } from "@/lib/db";
+import { BLANK, decodeCells, filledCells, type Slot } from "@/lib/composition";
 import { findProduct, findProductInk, isStyle, isVariant, printSvg } from "@/lib/merch/products";
 
 /**
  * Print file of a design, as Printful expects it: a transparent PNG covering the whole print area.
- * GET /api/merch/print?product=tshirt&icon=heart&style=pixel&variant=regular&ink=e5484d
+ * One icon:      GET /api/merch/print?product=tshirt&icon=heart&variant=regular&style=pixel&ink=e5484d
+ * A composition: GET /api/merch/print?product=tshirt&icons=heart,cat.fill,star&style=pixel&ink=e5484d
  */
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
@@ -13,15 +15,24 @@ export async function GET(request: Request) {
   const style = params.get("style");
   const variant = params.get("variant");
   const name = params.get("icon");
-  if (!product || !ink || !isStyle(style) || !isVariant(variant) || !name) {
+  const cells: Slot[] | null = params.has("icons")
+    ? decodeCells(params.get("icons"))
+    : name && isVariant(variant)
+      ? [{ icon: name, variant }]
+      : null;
+  if (!product || !ink || !isStyle(style) || !cells?.length) {
     return new Response("Invalid design", { status: 400 });
   }
 
-  const icon = await getPublicIconByName(name);
-  const pixels = variant === "fill" ? icon?.pixels_fill : icon?.pixels;
-  if (!pixels) return new Response("Icon not found", { status: 404 });
+  const icons = await getPublicIconsByNames(filledCells(cells).map((c) => c.icon));
+  const art = cells.map((c) => {
+    if (!c) return BLANK;
+    const icon = icons.get(c.icon);
+    return c.variant === "fill" ? icon?.pixels_fill : icon?.pixels;
+  });
+  if (art.some((p) => !p)) return new Response("Icon not found", { status: 404 });
 
-  const png = new Resvg(printSvg(product, pixels, style, ink.hex)).render().asPng();
+  const png = new Resvg(printSvg(product, art as string[], style, ink.hex)).render().asPng();
   return new Response(new Uint8Array(png), {
     headers: {
       "Content-Type": "image/png",

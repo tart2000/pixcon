@@ -98,3 +98,19 @@ await sql`
 await sql`CREATE INDEX IF NOT EXISTS icon_events_created_at ON icon_events (created_at DESC)`;
 await sql`CREATE INDEX IF NOT EXISTS icon_events_icon ON icon_events (icon_id, created_at DESC)`;
 console.log("icon_events table ready");
+
+// Admin compositions: a series of icons in one style, laid out as a grid to print on a product.
+// `cells` is the ordered list of { icon, variant } (icon by name), null where a slot is still empty.
+await sql`
+  CREATE TABLE IF NOT EXISTS compositions (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL DEFAULT 'Untitled',
+    style TEXT NOT NULL,
+    size INTEGER NOT NULL CHECK (size IN (3, 4, 6, 9, 12)),
+    cells JSONB NOT NULL DEFAULT '[]',
+    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )
+`;
+console.log("compositions table ready");

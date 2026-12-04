@@ -92,3 +92,12 @@ export async function listAlts(): Promise<string[]> {
   `;
   return rows.map((r) => r.alt as string);
 }
+
+/** Public icons with these names, by name (missing ones are left out). */
+export async function getPublicIconsByNames(names: string[]): Promise<Map<string, Icon>> {
+  const rows = (await sql`
+    SELECT id, name, pixels, pixels_fill, status, alts, views, downloads, created_at, updated_at FROM icons
+    WHERE name = ANY(${names}::text[]) AND status IN ('new', 'validated')
+  `) as Icon[];
+  return new Map(rows.map((r) => [r.name, r]));
+}

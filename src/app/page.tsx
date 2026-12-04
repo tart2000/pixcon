@@ -234,7 +234,7 @@ export default async function Home() {
                 <ProductPreview
                   product={p}
                   color={findColor(p, p.defaultColor)!}
-                  pixels={icon.pixels}
+                  art={[icon.pixels]}
                   style="liquid-blob"
                   ink={INKS[0].hex}
                 />

@@ -2,6 +2,7 @@ import type Stripe from "stripe";
 import { stripe } from "@/lib/merch/stripe";
 import { createDraftOrder, SITE_URL } from "@/lib/merch/printful";
 import { SHIPPING_PRICE, findProduct, findProductInk, isStyle, isVariant, printUrl } from "@/lib/merch/products";
+import { decodeCells, filledCells } from "@/lib/composition";
 import { fulfillBundle } from "@/lib/bundle";
 
 /**
@@ -39,7 +40,13 @@ async function sendToPrintful(session: Stripe.Checkout.Session) {
   const m = session.metadata ?? {};
   const product = findProduct(m.product);
   const ink = product && findProductInk(product, m.ink);
-  if (!product || !ink || !isStyle(m.style) || !isVariant(m.variant) || !m.icon || !m.variant_id) {
+  // One icon, or a composition's icons (see startCheckout).
+  const cells = m.icons
+    ? decodeCells(m.icons)
+    : m.icon && isVariant(m.variant)
+      ? [{ icon: m.icon, variant: m.variant }]
+      : null;
+  if (!product || !ink || !isStyle(m.style) || !cells?.length || !m.variant_id) {
     throw new Error(`Unexpected metadata: ${JSON.stringify(m)}`);
   }
   const shipping = session.collected_information?.shipping_details;
@@ -68,10 +75,10 @@ async function sendToPrintful(session: Stripe.Checkout.Session) {
         catalogVariantId: Number(m.variant_id),
         quantity,
         retailPrice: (line?.amount_total ?? 0) / 100 / quantity,
-        name: `${product.label} · ${m.icon} · ${m.color} ${m.size}`,
+        name: `${product.label} · ${cells.length === 1 ? cells[0]!.icon : `${filledCells(cells).length} icons`} · ${m.color} ${m.size}`,
         placement: product.catalog.placement,
         technique: product.catalog.technique,
-        fileUrl: SITE_URL + printUrl({ product: product.slug, icon: m.icon, style: m.style, variant: m.variant, ink: ink.hex }),
+        fileUrl: SITE_URL + printUrl({ product: product.slug, cells, style: m.style, ink: ink.hex }),
         area: product.catalog.printArea,
       },
     ],

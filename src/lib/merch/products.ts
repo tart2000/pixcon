@@ -1,6 +1,7 @@
 import catalog from "./catalog.json";
 import { iconPath, STYLES, type StyleId } from "../svg";
 import { decode, VARIANTS, type Variant } from "../pixels";
+import { artGrid, cellOrigin, encodeCells, type Slot } from "../composition";
 import { PALETTE } from "../palette";
 
 type RawProduct = (typeof catalog)[number];
@@ -43,8 +44,9 @@ export const PRODUCTS = [
      * Where the icon sits on the print area, in inches: `width` wide, `top` from its top edge, and
      * centred on each of `centers` (fractions of the print area's width). `backing`, when set, prints
      * a white rounded square under the icon reaching that far past it, in icon units (the icon is 110 wide).
+     * A composition fills the same width; `middle` centres a shorter one in the icon's square, else it hangs from `top`.
      */
-    design: { label: "Large front", width: 9, top: 1, centers: [0.5], backing: null },
+    design: { label: "Large front", width: 9, top: 1, centers: [0.5], backing: null, middle: false },
     colorLabel: "T-shirt colour",
     defaultColor: "White",
     /** Whether white ink can be printed (sublimation can't: white is the bare product). */
@@ -60,7 +62,7 @@ export const PRODUCTS = [
     basePrice: 22,
     // Printed all around: one icon on each side of the handle, where Printful's guide centres the
     // two faces (the print area starts and ends at the handle).
-    design: { label: "Wrap, one icon on each side", width: 2.3, top: 0.05, centers: [0.186, 0.814], backing: null },
+    design: { label: "Wrap, one icon on each side", width: 2.3, top: 0.05, centers: [0.186, 0.814], backing: null, middle: true },
     colorLabel: "Mug colour",
     defaultColor: "White",
     whiteInk: false,
@@ -80,7 +82,7 @@ export const PRODUCTS = [
     // Printful cuts around whatever isn't transparent, adding a white border. Cut around the icon
     // itself, shapes come out jagged: we print it on a white rounded square, so every sticker is a
     // clean square, with room for Printful's border in the 3″ sheet.
-    design: { label: "Rounded square", width: 2.5, top: 0.25, centers: [0.5], backing: 4 },
+    design: { label: "Rounded square", width: 2.5, top: 0.25, centers: [0.5], backing: 4, middle: true },
     colorLabel: "Sticker colour",
     defaultColor: "White",
     // Printed on white vinyl: white ink wouldn't show.
@@ -146,31 +148,49 @@ export const isStyle = (s: string | null | undefined): s is StyleId => STYLES.so
 export const isVariant = (v: string | null | undefined): v is Variant => VARIANTS.some((x) => x.id === v);
 
 /**
- * The print file's layout, in its pixels: the print area at the resolution Printful expects
- * (`width` × `height`), and the icon's squares (each at `xs`, `y`, `side` wide) on it.
+ * The print file's layout, in its pixels: the print area at the resolution Printful expects (`width` × `height`), and
+ * where the art of `n` icons goes on it: its top-left corners (`xs`, `y`), and the `scale` from icon units.
  */
-export function printLayout(product: Product) {
+export function printLayout(product: Product, n = 1) {
   const { width, height, dpi } = product.catalog.printArea;
+  const grid = artGrid(n);
   const side = product.design.width * dpi;
+  const scale = side / grid.width;
   const xs = product.design.centers.map((c) => c * width * dpi - side / 2);
-  return { width: width * dpi, height: height * dpi, xs, y: product.design.top * dpi, side };
+  const y = product.design.top * dpi + (product.design.middle ? (side - grid.height * scale) / 2 : 0);
+  return { width: width * dpi, height: height * dpi, xs, y, scale, grid };
 }
 
-/** The print file as an SVG: the whole print area, transparent, with the icon placed on it. */
-export function printSvg(product: Product, pixels: string, style: StyleId, ink: string) {
-  const { width, height, xs, y, side } = printLayout(product);
-  const { backing } = product.design;
+/** The art's icons as SVG paths, each placed in its grid cell (icon units). */
+export function artPaths(art: string[], style: StyleId) {
+  const { cols } = artGrid(art.length);
+  return art.map((pixels, i) => {
+    const { x, y } = cellOrigin(i, cols);
+    return { d: iconPath(decode(pixels), style), x, y };
+  });
+}
+
+/** The print file as an SVG: the whole print area, transparent, with the art (one icon or a composition) on it. */
+export function printSvg(product: Product, art: string[], style: StyleId, ink: string) {
+  const { width, height, xs, y, scale, grid } = printLayout(product, art.length);
+  // The backing keeps its printed size whatever the art: it's in units of a single icon's width.
+  const backing = product.design.backing && (product.design.backing * grid.width) / 110;
   const under = backing
-    ? `<rect x="${-backing}" y="${-backing}" width="${110 + 2 * backing}" height="${110 + 2 * backing}" rx="${backing * 2}" fill="#fff"/>`
+    ? `<rect x="${-backing}" y="${-backing}" width="${grid.width + 2 * backing}" height="${grid.height + 2 * backing}" rx="${backing * 2}" fill="#fff"/>`
     : "";
-  const icon = `<path d="${iconPath(decode(pixels), style)}" fill="${ink}"/>`;
+  const icons = artPaths(art, style)
+    .map((p) => `<path transform="translate(${p.x} ${p.y})" d="${p.d}" fill="${ink}"/>`)
+    .join("");
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">` +
-    xs.map((x) => `<g transform="translate(${x} ${y}) scale(${side / 110})">${under}${icon}</g>`).join("") +
+    xs.map((x) => `<g transform="translate(${x} ${y}) scale(${scale})">${under}${icons}</g>`).join("") +
     `</svg>`
   );
 }
 
-/** URL of a design's print file (see app/api/merch/print). */
-export const printUrl = (d: { product: string; icon: string; style: StyleId; variant: Variant; ink: string }) =>
-  `/api/merch/print?${new URLSearchParams({ product: d.product, icon: d.icon, style: d.style, variant: d.variant, ink: d.ink.slice(1) })}`;
+/** URL of a design's print file (see app/api/merch/print): one icon, or a composition's `icons`. */
+export function printUrl(d: { product: string; cells: Slot[]; style: StyleId; ink: string }) {
+  const [one] = d.cells;
+  const art: Record<string, string> = d.cells.length === 1 && one ? { icon: one.icon, variant: one.variant } : { icons: encodeCells(d.cells) };
+  return `/api/merch/print?${new URLSearchParams({ product: d.product, ...art, style: d.style, ink: d.ink.slice(1) })}`;
+}
