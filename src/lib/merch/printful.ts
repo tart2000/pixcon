@@ -55,8 +55,8 @@ async function findOrder(externalId: string) {
 }
 
 /**
- * Create a Printful order as a draft: nothing is printed or billed until it's confirmed in the
- * Printful dashboard. `externalId` (at most 32 characters) makes it safe to call twice.
+ * Create a Printful order as a draft: nothing is printed or billed until `confirmOrder`.
+ * `externalId` (at most 32 characters) makes it safe to call twice.
  */
 export async function createDraftOrder(order: {
   externalId: string;
@@ -96,9 +96,19 @@ export async function createDraftOrder(order: {
 
 /**
  * Confirm a draft order: Printful charges the store's billing method and starts printing. A no-op once it's
- * confirmed (a retried webhook finds it so).
+ * confirmed (a retried webhook finds it so). Printful works out a new order's costs in the background and refuses
+ * to confirm it until that's done, so this tries again every few seconds for up to two minutes.
  */
 export async function confirmOrder(order: { id: number; status: string }) {
   if (order.status !== "draft") return;
-  await printful(`/orders/${order.id}/confirmation`, { method: "POST" });
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await printful(`/orders/${order.id}/confirmation`, { method: "POST" });
+      return;
+    } catch (e) {
+      const calculating = e instanceof Error && /cost calculations? still running/i.test(e.message);
+      if (!calculating || attempt >= 40) throw e;
+      await new Promise((r) => setTimeout(r, 3000));
+    }
+  }
 }
