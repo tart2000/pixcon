@@ -47,7 +47,7 @@ export type PrintfulItem = {
 /** Order already sent to Printful under this id (ours), or null. */
 async function findOrder(externalId: string) {
   try {
-    const { data } = await printful<{ data: { id: number } }>(`/orders/@${encodeURIComponent(externalId)}`);
+    const { data } = await printful<{ data: { id: number; status: string } }>(`/orders/@${encodeURIComponent(externalId)}`);
     return data;
   } catch {
     return null;
@@ -66,7 +66,7 @@ export async function createDraftOrder(order: {
 }) {
   const existing = await findOrder(order.externalId);
   if (existing) return existing;
-  const { data } = await printful<{ data: { id: number } }>("/orders", {
+  const { data } = await printful<{ data: { id: number; status: string } }>("/orders", {
     method: "POST",
     body: JSON.stringify({
       external_id: order.externalId,
@@ -92,4 +92,13 @@ export async function createDraftOrder(order: {
     }),
   });
   return data;
+}
+
+/**
+ * Confirm a draft order: Printful charges the store's billing method and starts printing. A no-op once it's
+ * confirmed (a retried webhook finds it so).
+ */
+export async function confirmOrder(order: { id: number; status: string }) {
+  if (order.status !== "draft") return;
+  await printful(`/orders/${order.id}/confirmation`, { method: "POST" });
 }

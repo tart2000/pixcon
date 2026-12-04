@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { matchesQuery } from "@/lib/alts";
 import { COMPOSITION_SIZES, artGrid, encodeCells, type CompositionSize, type Slot } from "@/lib/composition";
 import type { Composition } from "@/lib/compositions";
@@ -11,7 +11,7 @@ import { deleteComposition, saveComposition } from "@/app/admin/compositions/act
 import { IconGlyph } from "../IconGlyph";
 import { Segmented } from "../Segmented";
 import { StyleSelect } from "../StyleSelect";
-import { ChevronIcon, CloseIcon } from "../UiIcons";
+import { ChevronIcon, CloseIcon, RedoIcon, UndoIcon } from "../UiIcons";
 
 type Item = { name: string; alts: string[]; pixels: string; fill: string | null };
 
@@ -28,7 +28,31 @@ const VARIANT_OPTIONS = [
 export function CompositionEditor({ composition, icons }: { composition: Composition; icons: Item[] }) {
   const [name, setName] = useState(composition.name);
   const [style, setStyle] = useState<StyleId>(composition.style);
-  const [slots, setSlots] = useState<Slot[]>(() => fit(composition.cells, composition.size));
+  // The slots with their undo history: every change to them (pick, move, empty, variant, size) is one step.
+  const [hist, setHist] = useState<{ slots: Slot[]; past: Slot[][]; future: Slot[][] }>(() => ({
+    slots: fit(composition.cells, composition.size),
+    past: [],
+    future: [],
+  }));
+  const { slots, past, future } = hist;
+  const setSlots = (next: Slot[] | ((s: Slot[]) => Slot[])) =>
+    setHist((h) => {
+      const n = typeof next === "function" ? next(h.slots) : next;
+      if (JSON.stringify(n) === JSON.stringify(h.slots)) return h;
+      return { slots: n, past: [...h.past.slice(-99), h.slots], future: [] };
+    });
+  const undo = () => {
+    if (!past.length) return;
+    const prev = past[past.length - 1];
+    setHist({ slots: prev, past: past.slice(0, -1), future: [slots, ...future] });
+    setSelected((i) => Math.min(i, prev.length - 1));
+  };
+  const redo = () => {
+    if (!future.length) return;
+    const [next, ...rest] = future;
+    setHist({ slots: next, past: [...past, slots], future: rest });
+    setSelected((i) => Math.min(i, next.length - 1));
+  };
   const [selected, setSelected] = useState(() => Math.max(0, slots.findIndex((s) => !s)));
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [dropOn, setDropOn] = useState<number | null>(null);
@@ -108,6 +132,24 @@ export function CompositionEditor({ composition, icons }: { composition: Composi
     window.location.assign(`/shop?${params}`);
   };
 
+  // ⌘Z / ⇧⌘Z (or Ctrl), except while typing the name or a search.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest("input, textarea")) return;
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      } else if (mod && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        redo();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   const remove = () => {
     if (!confirm(`Delete “${name}”?`)) return;
     start(() => deleteComposition(composition.id));
@@ -160,6 +202,14 @@ export function CompositionEditor({ composition, icons }: { composition: Composi
               onChange={(v) => resize(Number(v) as CompositionSize)}
             />
             <span className="text-sm text-muted">icons</span>
+            <span className="ml-auto flex gap-1">
+              <button className="btn-icon" onClick={undo} disabled={!past.length} title="Undo (⌘Z)" aria-label="Undo">
+                <UndoIcon />
+              </button>
+              <button className="btn-icon" onClick={redo} disabled={!future.length} title="Redo (⇧⌘Z)" aria-label="Redo">
+                <RedoIcon />
+              </button>
+            </span>
           </div>
 
           {/* The grid as it prints: the room between icons matches the print file's (see ART_GAP). */}

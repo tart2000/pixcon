@@ -47,3 +47,17 @@ export const ChevronIcon = ({ dir }: { dir: "left" | "right" }) => (
     <path d={dir === "left" ? "m15 18-6-6 6-6" : "m9 18 6-6-6-6"} />
   </svg>
 );
+
+export const UndoIcon = () => (
+  <svg {...stroke}>
+    <path d="M9 14 4 9l5-5" />
+    <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+  </svg>
+);
+
+export const RedoIcon = () => (
+  <svg {...stroke} className="-scale-x-100">
+    <path d="M9 14 4 9l5-5" />
+    <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+  </svg>
+);
