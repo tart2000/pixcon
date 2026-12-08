@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { sql, type Icon } from "@/lib/db";
 import { currentUser } from "@/lib/viewer";
-import { STATUSES, canEditIcon, isPublic, isStatus, type Status } from "@/lib/status";
+import { PUBLIC_STATUSES, STATUSES, canEditIcon, isPublic, isStatus, type Status } from "@/lib/status";
 import { editUrl, iconUrl } from "@/lib/paths";
 import { BLANK } from "@/lib/composition";
 import { DEFAULT_STYLE } from "@/lib/svg";
@@ -10,30 +10,44 @@ import { StatusFilter } from "@/components/StatusFilter";
 
 export const metadata = { title: "Your icons" };
 
+const TABS = [
+  { id: "on-their-way", label: "On their way", note: "Requested, being drawn, or waiting for a review." },
+  { id: "published", label: "Published", note: "New and validated: in the library and the kit." },
+] as const;
+type Tab = (typeof TABS)[number]["id"];
+
 /**
- * The icons this account requested or drew: still on their way, then published (new and validated). A status
- * dropdown narrows the list; the filter runs in the database, so only those icons are read and sent.
+ * The icons this account requested or drew, in two tabs: still on their way, and published (new and validated). A
+ * status dropdown narrows the open tab; the filter runs in the database, so only those icons are read and sent.
  */
 export default async function AccountIconsPage({ searchParams }: PageProps<"/account/icons">) {
   // The layout asks signed-out visitors to sign in; it may render alongside this page, so don't throw here.
   const user = await currentUser();
   if (!user) return null;
-  const asked = (await searchParams).status;
-  const status = typeof asked === "string" && isStatus(asked) ? asked : null;
-  const [counts, rows] = await Promise.all([
-    sql`SELECT status, count(*)::int AS n FROM icons WHERE requested_by = ${user.id} GROUP BY status`,
-    sql`
-      SELECT id, name, pixels, status, requested_by FROM icons
-      WHERE requested_by = ${user.id} AND (${status}::text IS NULL OR status = ${status})
-      ORDER BY updated_at DESC
-    `,
-  ]);
-  const icons = rows as Pick<Icon, "id" | "name" | "pixels" | "status" | "requested_by">[];
-  const countOf = Object.fromEntries(counts.map((c) => [c.status as Status, c.n as number]));
+  const params = await searchParams;
+  const status = typeof params.status === "string" && isStatus(params.status) ? params.status : null;
+  const counts = await sql`SELECT status, count(*)::int AS n FROM icons WHERE requested_by = ${user.id} GROUP BY status`;
+  const countOf: Partial<Record<Status, number>> = Object.fromEntries(counts.map((c) => [c.status as Status, c.n as number]));
   const total = counts.reduce((a, c) => a + (c.n as number), 0);
-  const published = icons.filter((i) => isPublic(i.status));
-  const onTheirWay = icons.filter((i) => !isPublic(i.status));
-  const label = status && STATUSES.find((s) => s.id === status)!.label;
+  const publishedCount = PUBLIC_STATUSES.reduce((a, s) => a + (countOf[s] ?? 0), 0);
+  const tabCount: Record<Tab, number> = { "on-their-way": total - publishedCount, published: publishedCount };
+  // A chosen status picks its tab; else the one asked for, else the first that has icons.
+  const tab: Tab = status
+    ? isPublic(status) ? "published" : "on-their-way"
+    : params.tab === "published" || params.tab === "on-their-way"
+      ? params.tab
+      : tabCount["on-their-way"] ? "on-their-way" : "published";
+  const publicOnly = tab === "published";
+  const rows = await sql`
+    SELECT id, name, pixels, status, requested_by FROM icons
+    WHERE requested_by = ${user.id}
+      AND (status = ANY(${PUBLIC_STATUSES as unknown as string[]})) = ${publicOnly}
+      AND (${status}::text IS NULL OR status = ${status})
+    ORDER BY updated_at DESC
+  `;
+  const icons = rows as Pick<Icon, "id" | "name" | "pixels" | "status" | "requested_by">[];
+  const current = TABS.find((t) => t.id === tab)!;
+  const tabPath = `/account/icons?tab=${tab}`;
 
   return (
     <div className="flex flex-col gap-10">
@@ -43,7 +57,14 @@ export default async function AccountIconsPage({ searchParams }: PageProps<"/acc
           <p className="text-sm text-muted">The icons you requested or drew, and where they are.</p>
         </div>
         <div className="flex items-center gap-2">
-          {total > 0 && <StatusFilter value={status} counts={countOf} path="/account/icons" />}
+          {total > 0 && (
+            <StatusFilter
+              value={status}
+              counts={countOf}
+              path={tabPath}
+              only={STATUSES.map((s) => s.id).filter((s) => isPublic(s) === publicOnly)}
+            />
+          )}
           <Link href="/manage" className="btn-primary">
             Request an icon
           </Link>
@@ -54,38 +75,46 @@ export default async function AccountIconsPage({ searchParams }: PageProps<"/acc
         <p className="rounded-xl border border-dashed border-border-strong p-10 text-center text-muted">
           Nothing yet. Request an icon, or draw one yourself: it shows up here.
         </p>
-      ) : status ? (
-        <Section title={label!} icons={icons} viewer={user} />
       ) : (
-        <>
-          <Section title="On their way" note="Requested, being drawn, or waiting for a review." icons={onTheirWay} viewer={user} />
-          <Section title="Published" note="New and validated: in the library and the kit." icons={published} viewer={user} />
-        </>
+        <div className="flex flex-col gap-4">
+          <nav className="flex gap-1 border-b border-border" aria-label="Icon lists">
+            {TABS.map((t) => (
+              <Link
+                key={t.id}
+                href={`/account/icons?tab=${t.id}`}
+                aria-current={t.id === tab ? "page" : undefined}
+                className={`-mb-px flex items-baseline gap-2 border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
+                  t.id === tab ? "border-foreground text-foreground" : "border-transparent text-muted hover:text-foreground"
+                }`}
+              >
+                {t.label}
+                <span className="font-mono text-xs text-muted">{tabCount[t.id]}</span>
+              </Link>
+            ))}
+          </nav>
+          <p className="text-sm text-muted">{current.note}</p>
+          {icons.length ? (
+            <IconGrid icons={icons} viewer={user} />
+          ) : (
+            <p className="rounded-xl border border-dashed border-border-strong p-10 text-center text-muted">
+              {publicOnly ? "None published yet." : "Nothing on its way."}
+            </p>
+          )}
+        </div>
       )}
     </div>
   );
 }
 
-function Section({
-  title,
-  note,
+function IconGrid({
   icons,
   viewer,
 }: {
-  title: string;
-  note?: string;
   icons: Pick<Icon, "id" | "name" | "pixels" | "status" | "requested_by">[];
   viewer: { id: number; role: string };
 }) {
-  if (!icons.length) return null;
   return (
-    <section className="flex flex-col gap-3">
-      <div className="flex items-baseline gap-2">
-        <h2 className="text-lg font-semibold">{title}</h2>
-        <span className="font-mono text-xs text-muted">{icons.length}</span>
-        {note && <span className="text-sm text-muted">· {note}</span>}
-      </div>
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3">
+    <ul className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3">
         {icons.map((icon) => {
           const status = STATUSES.find((s) => s.id === icon.status)!;
           const drawn = icon.pixels !== BLANK;
@@ -125,6 +154,5 @@ function Section({
           );
         })}
       </ul>
-    </section>
   );
 }
