@@ -7,11 +7,11 @@ import { COMPOSITION_SIZES, artGrid, encodeCells, type CompositionSize, type Slo
 import type { Composition } from "@/lib/compositions";
 import type { Variant } from "@/lib/pixels";
 import type { StyleId } from "@/lib/svg";
-import { deleteComposition, saveComposition } from "@/app/admin/compositions/actions";
-import { IconGlyph } from "../IconGlyph";
-import { Segmented } from "../Segmented";
-import { StyleSelect } from "../StyleSelect";
-import { ChevronIcon, CloseIcon, RedoIcon, UndoIcon } from "../UiIcons";
+import { deleteComposition, saveComposition } from "@/app/account/compositions/actions";
+import { IconGlyph } from "./IconGlyph";
+import { Segmented } from "./Segmented";
+import { StyleSelect } from "./StyleSelect";
+import { ChevronIcon, CloseIcon, RedoIcon, UndoIcon } from "./UiIcons";
 
 type Item = { name: string; alts: string[]; pixels: string; fill: string | null };
 
@@ -25,7 +25,16 @@ const VARIANT_OPTIONS = [
  * Composition editor: the grid of slots as it will print (click one to pick its icon, drag to reorder), the icon
  * library to pick from, and the slot's own settings (variant, move, remove). "Send to shop" opens the shop on it.
  */
-export function CompositionEditor({ composition, icons }: { composition: Composition; icons: Item[] }) {
+export function CompositionEditor({
+  composition,
+  icons,
+  back,
+}: {
+  composition: Composition;
+  icons: Item[];
+  /** Where the header's back link goes: the account's list, or the admin's for someone else's composition. */
+  back: { href: string; label: string };
+}) {
   const [name, setName] = useState(composition.name);
   const [style, setStyle] = useState<StyleId>(composition.style);
   // The slots with their undo history: every change to them (pick, move, empty, variant, size) is one step.
@@ -158,9 +167,9 @@ export function CompositionEditor({ composition, icons }: { composition: Composi
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-3">
-        <Link href="/admin/compositions" className="flex items-center gap-1 self-start text-sm text-muted hover:text-foreground">
+        <Link href={back.href} className="flex items-center gap-1 self-start text-sm text-muted hover:text-foreground">
           <ChevronIcon dir="left" />
-          Compositions
+          {back.label}
         </Link>
         <div className="flex flex-wrap items-center gap-3">
           <input

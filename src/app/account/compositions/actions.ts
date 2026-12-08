@@ -3,28 +3,38 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { sql } from "@/lib/db";
-import { requireAdmin } from "@/lib/viewer";
+import { requireUser } from "@/lib/viewer";
+import { canEditComposition, getComposition } from "@/lib/compositions";
 import { isCompositionSize, type Cell } from "@/lib/composition";
 import { isStyle, isVariant } from "@/lib/merch/products";
 import { DEFAULT_STYLE } from "@/lib/svg";
 
-/** Start a composition of 6 empty slots and open it. */
+/** Start a composition of 6 empty slots, owned by whoever is signed in, and open it. */
 export async function createComposition(): Promise<void> {
-  const admin = await requireAdmin();
+  const user = await requireUser();
   const [{ id }] = await sql`
     INSERT INTO compositions (style, size, cells, created_by)
-    VALUES (${DEFAULT_STYLE}, 6, ${JSON.stringify(Array(6).fill(null))}::jsonb, ${admin.id})
+    VALUES (${DEFAULT_STYLE}, 6, ${JSON.stringify(Array(6).fill(null))}::jsonb, ${user.id})
     RETURNING id
   `;
+  revalidatePath("/account/compositions");
   revalidatePath("/admin/compositions");
-  redirect(`/admin/compositions/${id}`);
+  redirect(`/account/compositions/${id}`);
+}
+
+/** The composition, if whoever is signed in may change it (its author or an admin). */
+async function editable(id: number) {
+  const user = await requireUser();
+  const composition = await getComposition(id);
+  if (!composition || !canEditComposition(user, composition)) throw new Error("Not your composition");
+  return { user, composition };
 }
 
 export async function saveComposition(
   id: number,
   data: { name: string; style: string; size: number; cells: (Cell | null)[] },
 ): Promise<void> {
-  await requireAdmin();
+  await editable(id);
   const name = data.name.trim().slice(0, 80) || "Untitled";
   if (!isStyle(data.style) || !isCompositionSize(data.size) || data.cells.length !== data.size) {
     throw new Error("Invalid composition");
@@ -37,13 +47,16 @@ export async function saveComposition(
     SET name = ${name}, style = ${data.style}, size = ${data.size}, cells = ${JSON.stringify(cells)}::jsonb, updated_at = now()
     WHERE id = ${id}
   `;
+  revalidatePath("/account/compositions");
+  revalidatePath(`/account/compositions/${id}`);
   revalidatePath("/admin/compositions");
-  revalidatePath(`/admin/compositions/${id}`);
 }
 
 export async function deleteComposition(id: number): Promise<void> {
-  await requireAdmin();
+  const { user, composition } = await editable(id);
   await sql`DELETE FROM compositions WHERE id = ${id}`;
+  revalidatePath("/account/compositions");
   revalidatePath("/admin/compositions");
-  redirect("/admin/compositions");
+  // Back to the list it was opened from: an admin deleting someone else's lands on the admin's.
+  redirect(composition.created_by === user.id ? "/account/compositions" : "/admin/compositions");
 }

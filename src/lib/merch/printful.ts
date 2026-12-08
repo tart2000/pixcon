@@ -45,7 +45,7 @@ export type PrintfulItem = {
 };
 
 /** Order already sent to Printful under this id (ours), or null. */
-async function findOrder(externalId: string) {
+export async function findOrder(externalId: string) {
   try {
     const { data } = await printful<{ data: { id: number; status: string } }>(`/orders/@${encodeURIComponent(externalId)}`);
     return data;

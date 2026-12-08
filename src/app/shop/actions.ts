@@ -2,7 +2,6 @@
 
 import { headers } from "next/headers";
 import { getPublicIconsByNames } from "@/lib/db";
-import { requireAdmin } from "@/lib/viewer";
 import { encodeCells, filledCells, isCompositionSize, type Slot } from "@/lib/composition";
 import { STYLES } from "@/lib/svg";
 import { SHIPPING_COUNTRIES, SHIPPING_PRICE, findColor, findProduct, findProductInk, isStyle, isVariant, priceOf } from "@/lib/merch/products";
@@ -13,7 +12,7 @@ import { SITE_URL } from "@/lib/merch/printful";
 const TAX_CODE_GOODS = "txcd_99999999";
 const TAX_CODE_SHIPPING = "txcd_92010001";
 
-/** `cells`: the icon, or a composition's icons in order (admins only for now); `compo`, the composition it came from. */
+/** `cells`: the icon, or a composition's icons in order ; `compo`, the composition it came from. */
 export type Design = { product: string; cells: Slot[]; compo?: number; style: string; ink: string; color: string; size: string };
 
 /**
@@ -35,7 +34,6 @@ export async function startCheckout(design: Design) {
   ) {
     throw new Error("Invalid design");
   }
-  if (!single) await requireAdmin();
   const icons = await getPublicIconsByNames(filled.map((c) => c.icon));
   if (filled.some((c) => !icons.get(c.icon) || (c.variant === "fill" && !icons.get(c.icon)!.pixels_fill))) {
     throw new Error("Icon not found");

@@ -50,7 +50,14 @@ export function SignInButton({ className = "btn ml-1 h-8 px-3" }: { className?: 
   );
 }
 
-/** The signed-in account's avatar, opening a small menu: who you are, your requests, sign out. */
+/** The account area's sections, as the account menu lists them. */
+const ACCOUNT_LINKS = [
+  { href: "/account/icons", label: "Your icons" },
+  { href: "/account/compositions", label: "Your compositions" },
+  { href: "/account/orders", label: "Your orders" },
+];
+
+/** The signed-in account's avatar, opening a small menu: who you are (your account), its sections, sign out. */
 function AccountMenu({ user }: { user: { name?: string | null; email?: string | null; image?: string | null } }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -83,19 +90,29 @@ function AccountMenu({ user }: { user: { name?: string | null; email?: string | 
           role="menu"
           className="absolute top-full right-0 z-30 mt-2 flex w-60 flex-col rounded-lg border border-border bg-background p-1 shadow-lg"
         >
-          <div className="px-2.5 py-2">
-            <p className="truncate text-sm font-medium">{user.name ?? "Signed in"}</p>
-            {user.email && <p className="truncate text-xs text-muted">{user.email}</p>}
-          </div>
-          <div className="my-1 h-px bg-border" />
+          {/* Your name opens your account: icons, compositions and orders. */}
           <Link
             role="menuitem"
-            href="/manage?mine=1"
+            href="/account"
             onClick={() => setOpen(false)}
-            className="flex h-8 items-center rounded-md px-2.5 text-sm text-muted transition-colors hover:bg-subtle hover:text-foreground"
+            className="rounded-md px-2.5 py-2 transition-colors hover:bg-subtle"
           >
-            My requests
+            <p className="truncate text-sm font-medium">{user.name ?? "Your account"}</p>
+            {user.email && <p className="truncate text-xs text-muted">{user.email}</p>}
           </Link>
+          <div className="my-1 h-px bg-border" />
+          {ACCOUNT_LINKS.map((l) => (
+            <Link
+              key={l.href}
+              role="menuitem"
+              href={l.href}
+              onClick={() => setOpen(false)}
+              className="flex h-8 items-center rounded-md px-2.5 text-sm text-muted transition-colors hover:bg-subtle hover:text-foreground"
+            >
+              {l.label}
+            </Link>
+          ))}
+          <div className="my-1 h-px bg-border" />
           <button
             role="menuitem"
             onClick={() => signOut()}

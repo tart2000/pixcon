@@ -179,7 +179,7 @@ export function ShopBuilder({ icons, initial, syncUrl = true }: { icons: Item[];
               action={
                 <span className="flex gap-3 text-xs">
                   {compoId && (
-                    <Link href={`/admin/compositions/${compoId}`} className="text-muted underline underline-offset-2 hover:text-foreground">
+                    <Link href={`/account/compositions/${compoId}`} className="text-muted underline underline-offset-2 hover:text-foreground">
                       Edit
                     </Link>
                   )}

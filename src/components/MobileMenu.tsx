@@ -81,8 +81,8 @@ export function MobileMenu({
             <div className="mb-3 flex flex-col gap-2 border-t border-border pt-3">
               <p className="truncate text-sm text-muted">{account.name ?? account.email}</p>
               <div className="flex gap-2">
-                <Link href="/manage?mine=1" onClick={() => setOpen(false)} className="btn flex-1">
-                  My requests
+                <Link href="/account" onClick={() => setOpen(false)} className="btn flex-1">
+                  Your account
                 </Link>
                 <button className="btn flex-1" onClick={() => signOut()}>
                   Sign out
