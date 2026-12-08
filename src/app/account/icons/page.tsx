@@ -78,7 +78,8 @@ export default async function AccountIconsPage({ searchParams }: PageProps<"/acc
       ) : (
         <div className="flex flex-col gap-4">
           <nav className="flex gap-1 border-b border-border" aria-label="Icon lists">
-            {TABS.map((t) => (
+            {/* A chosen status belongs to one tab: hide the other. */}
+            {TABS.filter((t) => !status || t.id === tab).map((t) => (
               <Link
                 key={t.id}
                 href={`/account/icons?tab=${t.id}`}
