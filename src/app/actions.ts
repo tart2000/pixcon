@@ -61,17 +61,18 @@ function assertNotPublishing(status: Status, before?: { status: string }) {
     throw new Error("Icons can’t be published directly: use “Mark ready”, then “Publish the kit” on /manage");
 }
 
+/**
+ * After a change, refresh /manage only. The public pages (home, library, icon pages) follow at the next build:
+ * "Publish the kit" redeploys the site, and its bar on /manage says when public icons changed since. Revalidating
+ * them on every save made ~1,800 icon pages each re-read the whole library, many times a day.
+ */
 function revalidate() {
-  revalidatePath("/");
-  revalidatePath("/icons");
   revalidatePath("/manage");
-  // Icon pages show their neighbours too: refresh them all.
-  revalidatePath("/icons/[name]", "page");
 }
 
 /**
  * Who may change (or, with `del`, delete) this icon: see canEditIcon and canDeleteIcon.
- * `admin` is false for everyone else, whose changes stay off the public pages.
+ * `admin` is false for everyone else.
  */
 async function requireIconEditor(id: number, del = false) {
   const user = await requireUser();
@@ -192,9 +193,7 @@ export async function updateIcon(
     ...tagChanges(before.alts as string[], nextAlts),
   };
   if (Object.keys(changes).length) await logIconEvent(user.id, { id, name: n }, "update", changes);
-  // A requester's icon isn't on any public page yet.
-  if (admin) revalidate();
-  else revalidatePath("/manage");
+  revalidate();
 }
 
 /**
@@ -231,11 +230,10 @@ export async function setIconStatus(id: number, status: Status): Promise<void> {
 }
 
 export async function deleteIcon(id: number): Promise<void> {
-  const { user, admin } = await requireIconEditor(id, true);
+  const { user } = await requireIconEditor(id, true);
   const [row] = await sql`DELETE FROM icons WHERE id = ${id} RETURNING name, status`;
   if (row) await logIconEvent(user.id, { id, name: row.name as string }, "delete", { status: row.status });
-  if (admin) revalidate();
-  else revalidatePath("/manage");
+  revalidate();
 }
 
 /** Put the ready icons online and rebuild the kit with them: the only thing that redeploys the site. */

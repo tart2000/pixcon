@@ -1,25 +1,39 @@
 import Link from "next/link";
 import { sql, type Icon } from "@/lib/db";
 import { currentUser } from "@/lib/viewer";
-import { STATUSES, canEditIcon, isPublic } from "@/lib/status";
+import { STATUSES, canEditIcon, isPublic, isStatus, type Status } from "@/lib/status";
 import { editUrl, iconUrl } from "@/lib/paths";
 import { BLANK } from "@/lib/composition";
 import { DEFAULT_STYLE } from "@/lib/svg";
 import { IconGlyph } from "@/components/IconGlyph";
+import { StatusFilter } from "@/components/StatusFilter";
 
 export const metadata = { title: "Your icons" };
 
-/** The icons this account requested or drew: still on their way, then published. */
-export default async function AccountIconsPage() {
+/**
+ * The icons this account requested or drew: still on their way, then published (new and validated). A status
+ * dropdown narrows the list; the filter runs in the database, so only those icons are read and sent.
+ */
+export default async function AccountIconsPage({ searchParams }: PageProps<"/account/icons">) {
   // The layout asks signed-out visitors to sign in; it may render alongside this page, so don't throw here.
   const user = await currentUser();
   if (!user) return null;
-  const icons = (await sql`
-    SELECT id, name, pixels, pixels_fill, status, alts, views, downloads, created_at, updated_at, requested_by
-    FROM icons WHERE requested_by = ${user.id} ORDER BY updated_at DESC
-  `) as Icon[];
+  const asked = (await searchParams).status;
+  const status = typeof asked === "string" && isStatus(asked) ? asked : null;
+  const [counts, rows] = await Promise.all([
+    sql`SELECT status, count(*)::int AS n FROM icons WHERE requested_by = ${user.id} GROUP BY status`,
+    sql`
+      SELECT id, name, pixels, status, requested_by FROM icons
+      WHERE requested_by = ${user.id} AND (${status}::text IS NULL OR status = ${status})
+      ORDER BY updated_at DESC
+    `,
+  ]);
+  const icons = rows as Pick<Icon, "id" | "name" | "pixels" | "status" | "requested_by">[];
+  const countOf = Object.fromEntries(counts.map((c) => [c.status as Status, c.n as number]));
+  const total = counts.reduce((a, c) => a + (c.n as number), 0);
   const published = icons.filter((i) => isPublic(i.status));
   const onTheirWay = icons.filter((i) => !isPublic(i.status));
+  const label = status && STATUSES.find((s) => s.id === status)!.label;
 
   return (
     <div className="flex flex-col gap-10">
@@ -28,19 +42,24 @@ export default async function AccountIconsPage() {
           <h1 className="font-display text-4xl">Icons</h1>
           <p className="text-sm text-muted">The icons you requested or drew, and where they are.</p>
         </div>
-        <Link href="/manage" className="btn-primary">
-          Request an icon
-        </Link>
+        <div className="flex items-center gap-2">
+          {total > 0 && <StatusFilter value={status} counts={countOf} path="/account/icons" />}
+          <Link href="/manage" className="btn-primary">
+            Request an icon
+          </Link>
+        </div>
       </header>
 
-      {icons.length === 0 ? (
+      {total === 0 ? (
         <p className="rounded-xl border border-dashed border-border-strong p-10 text-center text-muted">
           Nothing yet. Request an icon, or draw one yourself: it shows up here.
         </p>
+      ) : status ? (
+        <Section title={label!} icons={icons} viewer={user} />
       ) : (
         <>
           <Section title="On their way" note="Requested, being drawn, or waiting for a review." icons={onTheirWay} viewer={user} />
-          <Section title="Published" note="In the library and the kit." icons={published} viewer={user} />
+          <Section title="Published" note="New and validated: in the library and the kit." icons={published} viewer={user} />
         </>
       )}
     </div>
@@ -54,8 +73,8 @@ function Section({
   viewer,
 }: {
   title: string;
-  note: string;
-  icons: Icon[];
+  note?: string;
+  icons: Pick<Icon, "id" | "name" | "pixels" | "status" | "requested_by">[];
   viewer: { id: number; role: string };
 }) {
   if (!icons.length) return null;
@@ -64,7 +83,7 @@ function Section({
       <div className="flex items-baseline gap-2">
         <h2 className="text-lg font-semibold">{title}</h2>
         <span className="font-mono text-xs text-muted">{icons.length}</span>
-        <span className="text-sm text-muted">· {note}</span>
+        {note && <span className="text-sm text-muted">· {note}</span>}
       </div>
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3">
         {icons.map((icon) => {
