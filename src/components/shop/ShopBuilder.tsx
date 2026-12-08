@@ -152,7 +152,7 @@ export function ShopBuilder({ icons, initial, syncUrl = true }: { icons: Item[];
       style,
       ink: ink.slice(1),
       ...(product.catalog.colors.length > 1 && { color: color.name.toLowerCase() }),
-      ...(color.sizes.length > 1 && { size: sized.size }),
+      ...(sizesOf(product).length > 1 && { size: sized.size }),
     });
     if (syncUrl) window.history.replaceState(null, "", `?${params}`);
   }, [syncUrl, product, icon, composition, compoId, style, shownVariant, ink, color, sized]);
@@ -219,12 +219,16 @@ export function ShopBuilder({ icons, initial, syncUrl = true }: { icons: Item[];
             </Field>
           )}
 
-          {/* One size only (mugs): nothing to pick. */}
-          {color.sizes.length > 1 && (
+          {/* One size only (mugs): nothing to pick. Sizes this colour lacks stay, struck through. */}
+          {sizesOf(product).length > 1 && (
             <Field label="Size" value={sized.size} action={<SizeChart product={product} highlight={sized.size} />}>
               <Segmented
                 label="Size"
-                options={color.sizes.map((s) => ({ id: s.size, label: s.size }))}
+                options={sizesOf(product).map((size) => ({
+                  id: size,
+                  label: size,
+                  disabled: !color.sizes.some((s) => s.size === size),
+                }))}
                 value={sized.size}
                 onChange={setSize}
               />
@@ -276,6 +280,13 @@ export function ShopBuilder({ icons, initial, syncUrl = true }: { icons: Item[];
 }
 
 /** The size picked first: the most common one the colour has. */
+/** Every size the product comes in, in order (a colour may lack some): the fullest colour's order. */
+function sizesOf(p: Product) {
+  const order = p.catalog.colors.reduce((a, c) => (c.sizes.length > a.sizes.length ? c : a)).sizes.map((s) => s.size);
+  const rank = (size: string) => (order.includes(size) ? order.indexOf(size) : order.length);
+  return [...new Set(p.catalog.colors.flatMap((c) => c.sizes.map((s) => s.size)))].sort((a, b) => rank(a) - rank(b));
+}
+
 const defaultSize = (c: ProductColor) =>
   ["M", "L", "S", "XL"].map((size) => c.sizes.find((s) => s.size === size)).find(Boolean) ?? c.sizes[0];
 
