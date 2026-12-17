@@ -6,6 +6,7 @@ import { STYLES, type StyleId } from "@/lib/svg";
 import { IconGlyph } from "@/components/IconGlyph";
 import { BundleWall } from "@/components/BundleWall";
 import { HeroPattern } from "@/components/home/HeroPattern";
+import { DitherField } from "@/components/home/DitherField";
 import { LibraryPreview } from "@/components/home/LibraryPreview";
 import { ProductPreview, ProductTabLabel, productTabClass } from "@/components/shop/ProductVisuals";
 import { CodeBlock } from "@/components/CodeBlock";
@@ -99,7 +100,9 @@ export default async function Home() {
   ];
 
   return (
-    <div className="flex flex-col gap-20 sm:gap-28">
+    <div className="isolate flex flex-col gap-20 sm:gap-28">
+      {/* A drifting dithered pixel field behind the whole page: fixed to the screen, under every block. */}
+      <DitherField className="fixed inset-0 -z-10" />
       {/* Full-bleed hero, flush with the header. */}
       <section className="relative -mt-8 ml-[calc(50%-50vw)] w-screen overflow-hidden border-b border-border bg-background sm:-mt-10">
         <HeroPattern icons={icons.map((i) => ({ pixels: i.pixels, fill: i.pixels_fill }))} />
