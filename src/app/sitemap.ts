@@ -2,6 +2,8 @@ import type { MetadataRoute } from "next";
 import { CATEGORIES, categoryPath } from "@/lib/categories";
 import { listIcons } from "@/lib/db";
 import { iconUrl } from "@/lib/paths";
+import { stylePath } from "@/lib/stylePages";
+import { STYLES } from "@/lib/svg";
 import { tagPages, tagPath } from "@/lib/tags";
 
 const SITE = "https://www.pixicons.io";
@@ -20,6 +22,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE}/terms`, changeFrequency: "yearly", priority: 0.2 },
     { url: `${SITE}/privacy`, changeFrequency: "yearly", priority: 0.2 },
     ...CATEGORIES.map((c) => ({ url: SITE + categoryPath(c.slug), changeFrequency: "weekly" as const, priority: 0.7 })),
+    { url: SITE + stylePath(), changeFrequency: "monthly", priority: 0.7 },
+    ...STYLES.map((s) => ({ url: SITE + stylePath(s.id), changeFrequency: "weekly" as const, priority: 0.7 })),
     { url: SITE + tagPath(), changeFrequency: "weekly", priority: 0.6 },
     ...[...tagPages(icons)].map(([tag, list]) => ({
       url: SITE + tagPath(tag),

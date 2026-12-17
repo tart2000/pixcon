@@ -3,6 +3,7 @@ import { CATEGORIES, categoryPath } from "@/lib/categories";
 import { listIcons } from "@/lib/db";
 import { VARIANTS } from "@/lib/pixels";
 import { STYLES, type StyleId } from "@/lib/svg";
+import { stylePath } from "@/lib/stylePages";
 import { IconGlyph } from "@/components/IconGlyph";
 import { BundleWall } from "@/components/BundleWall";
 import { HeroPattern } from "@/components/home/HeroPattern";
@@ -160,8 +161,8 @@ export default async function Home() {
             return (
               <Link
                 key={st.id}
-                href={`/icons?style=${st.id}`}
-                title={`Browse the icons in ${st.label}`}
+                href={stylePath(st.id)}
+                title={`See ${st.label} up close`}
                 className="group flex w-full items-center gap-5 rounded-xl border border-border bg-background p-5 transition-[background-color,border-color,box-shadow,translate] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:border-on-accent hover:bg-accent hover:text-on-accent hover:shadow-[6px_6px_0_0_var(--on-accent)] sm:w-[calc((100%-2rem)/3)]"
               >
                 <div className="flex shrink-0 items-center justify-center rounded-lg bg-subtle p-4 transition-colors group-hover:bg-on-accent group-hover:text-accent">
