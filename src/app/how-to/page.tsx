@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Script from "next/script";
 import { CodeBlock } from "@/components/CodeBlock";
+import { CopyMarkdownButton } from "@/components/CopyMarkdownButton";
 import { GRID_CLASS, KIT_SCRIPT, KIT_URL } from "@/lib/kit";
 import { kitSizeKB } from "@/lib/kitSize";
 import { pageMeta } from "@/lib/meta";
@@ -24,7 +25,10 @@ export default function GettingStartedPage() {
       <Script src="/kit/pixicons.js" />
 
       <header className="flex flex-col gap-3">
-        <h1 className="font-display text-5xl">How to</h1>
+        <div className="flex items-start justify-between gap-4">
+          <h1 className="font-display text-5xl">How to</h1>
+          <CopyMarkdownButton markdown={howToMarkdown(kb)} className="mt-2" />
+        </div>
         <p className="text-lg text-muted">
           Pixicons ships as one small script{kb ? ` (${kb} KB)` : ""} with every icon included. Add it once, then write
           icons as plain HTML.
@@ -152,6 +156,43 @@ export default function GettingStartedPage() {
       </Step>
     </div>
   );
+}
+
+const SITE = "https://www.pixicons.io";
+
+/** The page above, written out as Markdown for the "Copy as Markdown" button. Keep it in step with the JSX. */
+function howToMarkdown(kb: number | null | undefined): string {
+  const fence = (lang: string, code: string) => "```" + lang + "\n" + code + "\n```";
+  const styleRows = STYLES.map((s) => `| \`px-${s.id}\` | ${s.label} |`).join("\n");
+  return [
+    "# How to",
+    `Pixicons ships as one small script${kb ? ` (${kb} KB)` : ""} with every icon included. Add it once, then write icons as plain HTML.`,
+    "## 01 Add the script",
+    "Pick one of the two ways to load the kit. Either way, it's the same script.",
+    "### From the CDN (jsDelivr)",
+    "The simplest: paste this line in the `<head>` of your page. Nothing to install, and `@latest` always serves the newest icons, so you never have to change it.",
+    fence("html", KIT_SCRIPT),
+    "### With npm",
+    "For projects with a bundler (Vite, webpack, Next.js…). Install the [pixiconsio](https://www.npmjs.com/package/pixiconsio) package:",
+    fence("sh", "npm install pixiconsio"),
+    "Then import it once, in your app's entry file:",
+    fence("js", `import "pixiconsio";`),
+    "The installed version doesn't change on its own: run `npm update pixiconsio` to get new icons. Page-wide defaults (below) only work with the script tag.",
+    "## 02 Write an icon",
+    `Use an \`<i>\` with the \`px\` class, the icon name, a style and a variant. Find names in [the library](${SITE}/icons); each icon's popup gives you the exact HTML.`,
+    fence("html", `<i class="px px-${DEMO} px-blob px-fill"></i>`),
+    "## 03 Pick a style and a variant",
+    `Styles:\n\n| Class | Style |\n| --- | --- |\n${styleRows}`,
+    `Variants are ${VARIANTS.map((v) => `\`px-${v.id}\``).join(" and ")}. Leave them out and you get \`px-pixel\` and \`px-regular\`, or set your own defaults for the whole page:`,
+    fence("html", `<script src="${KIT_URL}" data-style="blob" data-variant="fill"></script>`),
+    `Add \`px-${GRID_CLASS}\` to show the grid behind an icon, drawn in the spirit of its style (lines, dots, empty studs…), or \`data-grid="true"\` on the script for every icon.`,
+    "## 04 Size and colour",
+    "Icons are 1em square and use the current text colour, so style them like text.",
+    fence("html", `<span style="font-size: 32px; color: crimson">\n  <i class="px px-${DEMO} px-liquid px-fill"></i>\n</span>`),
+    "Icons added later (React, Vue, AJAX…) are drawn automatically, and changing a class redraws the icon.",
+    "## 05 Rather have SVG files?",
+    `No script needed. Open any icon in [the library](${SITE}/icons), pick a variant, a style and a colour, then copy the SVG or download it. Paste it into your code, Figma or any design tool.`,
+  ].join("\n\n") + "\n";
 }
 
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
